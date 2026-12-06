@@ -1,0 +1,15 @@
+/* متغيرات الألوان والمسافات المشتركة في التطبيق */
+:root {
+  font-family: Tahoma, Arial, sans-serif;
+  color: #172033;
+  background: #f4f6fa;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --color-primary: #315efb;
+  --color-primary-hover: #2449d8;
+  --color-surface: #ffffff;
+  --color-border: #e1e6ef;
+  --color-muted: #738096;
+  --radius-card: 18px;
+  --shadow-card: 0 18px 55px rgb(24 39 75 / 9%);
+}
