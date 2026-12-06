@@ -9,7 +9,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "cap:sync": "cap sync",
     "android:add": "cap add android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "android:permission": "node scripts/ensure-android-permission.mjs"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
