@@ -37,17 +37,13 @@ npx cap sync android
 npm run android:open
 ```
 
-بعد إنشاء مجلد Android، أضف الإذن التالي داخل عنصر `manifest` في الملف `android/app/src/main/AndroidManifest.xml`:
-
-```xml
-<uses-permission android:name="android.permission.USE_BIOMETRIC" />
-```
-
-ثم نفّذ:
+يُضاف إذن `android.permission.USE_BIOMETRIC` تلقائياً بعد مزامنة Capacitor عبر:
 
 ```bash
-npx cap sync android
+npm run android:permission
 ```
+
+يتحقق السكربت من وجود الإذن ويضيفه إلى `AndroidManifest.xml` عند الحاجة.
 
 ## حساب المدير الافتراضي
 
@@ -75,6 +71,19 @@ npx cap sync android
 
 مكون Toast مشترك بأربعة أنواع: نجاح، خطأ، معلومة، تحذير. مدة العرض خمس ثوانٍ، والعرض مرن مع حد أقصى للارتفاع.
 
-## ملاحظة المرحلة
+## بناء APK آلياً
 
-ملفات مشروع Android الأصلية تُنشأ محلياً بواسطة `npx cap add android` بعد تثبيت الاعتماديات وتجهيز Android Studio. لم يتم بناء APK أو اختباره على جهاز في هذه المرحلة.
+عند الدفع إلى فرع `main` أو تشغيل سير العمل يدوياً من تبويب Actions، ينفذ GitHub Actions بناء الويب، وينشئ مشروع Android، ويزامن الإضافات، ويضيف إذن البصمة، ثم يبني APK تجريبياً ويرفعه كملف Artifact باسم `quiz-debug-apk` لمدة 14 يوماً. هذا ملف Debug غير موقّع للنشر على المتجر.
+
+لتنفيذ البناء محلياً بعد تجهيز Android SDK:
+
+```bash
+npm install
+npm run build
+npx cap add android
+npx cap sync android
+npm run android:permission
+cd android && ./gradlew assembleDebug
+```
+
+بناء APK والتحقق من ملفات المشروع لا يثبتان عمل البصمة على جهاز حقيقي؛ يلزم تثبيت التطبيق على هاتف Android مع بصمة مسجلة واختبار الدخول الفعلي.
