@@ -48,9 +48,37 @@ export class IndexedDbTeacherRepository {
     return new Promise((resolve, reject) => {
       const transaction = this.database.transaction(TEACHERS_STORE, mode);
       const request = createRequest(transaction.objectStore(TEACHERS_STORE));
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      transaction.onabort = () => reject(transaction.error ?? new Error("تعذر تنفيذ العملية."));
+      let result;
+      let settled = false;
+
+      /* لا تعلن نجاح العملية قبل اعتماد المعاملة بالكامل في قاعدة البيانات. */
+      request.onsuccess = () => {
+        result = request.result;
+      };
+
+      request.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(request.error ?? new Error("تعذر تنفيذ طلب قاعدة البيانات."));
+      };
+
+      transaction.oncomplete = () => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
+
+      transaction.onerror = () => {
+        if (settled) return;
+        settled = true;
+        reject(transaction.error ?? new Error("تعذر تنفيذ المعاملة."));
+      };
+
+      transaction.onabort = () => {
+        if (settled) return;
+        settled = true;
+        reject(transaction.error ?? new Error("تم إلغاء المعاملة."));
+      };
     });
   }
 }
