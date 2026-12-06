@@ -3,7 +3,7 @@ import { CapacitorSQLite, SQLiteConnection } from "@capacitor-community/sqlite";
 const DATABASE_NAME = "quiz";
 let connectionPromise;
 
-/* يفتح قاعدة SQLite الأصلية ويهيئ جدول المدرسين عند تشغيل تطبيق Android. */
+/* يستعيد اتصال SQLite القائم أو ينشئه، ثم يجهز جدول المدرسين. */
 export class SQLiteTeacherRepository {
   constructor(database) {
     this.database = database;
@@ -13,16 +13,27 @@ export class SQLiteTeacherRepository {
     if (!connectionPromise) {
       connectionPromise = (async () => {
         const sqlite = new SQLiteConnection(CapacitorSQLite);
-        const database = await sqlite.createConnection(
-          DATABASE_NAME,
-          false,
-          "no-encryption",
-          1,
-          false
-        );
-        await database.open();
+        await sqlite.checkConnectionsConsistency();
+
+        const existing = await sqlite.isConnection(DATABASE_NAME, false);
+        const database = existing.result
+          ? await sqlite.retrieveConnection(DATABASE_NAME, false)
+          : await sqlite.createConnection(
+              DATABASE_NAME,
+              false,
+              "no-encryption",
+              1,
+              false
+            );
+
+        const opened = await database.isDBOpen();
+        if (!opened.result) await database.open();
+
         return new SQLiteTeacherRepository(database);
-      })();
+      })().catch((error) => {
+        connectionPromise = undefined;
+        throw error;
+      });
     }
 
     return connectionPromise;
@@ -40,8 +51,11 @@ export class SQLiteTeacherRepository {
         password_salt TEXT NOT NULL,
         created_at TEXT NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS idx_teachers_name ON teachers(name);
     `);
+
+    await this.database.execute(
+      "CREATE INDEX IF NOT EXISTS idx_teachers_name ON teachers(name);"
+    );
   }
 
   async count() {
