@@ -1,0 +1,8 @@
+{
+  "appId": "com.husam.quiz",
+  "appName": "Quiz",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
