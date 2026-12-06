@@ -47,6 +47,11 @@ button {
   box-shadow: var(--shadow-card);
 }
 
+.auth-form {
+  display: grid;
+  gap: 14px;
+}
+
 .auth-field {
   width: 100%;
   min-height: 48px;
@@ -91,7 +96,8 @@ button {
   background: var(--color-primary-hover);
 }
 
-.auth-submit:disabled {
+.auth-submit:disabled,
+.auth-biometric:disabled {
   cursor: wait;
   opacity: 0.7;
 }
