@@ -1,0 +1,14 @@
+# ملفات الاعتماديات والبناء
+node_modules/
+dist/
+
+# ملفات Android المؤقتة
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# إعدادات بيئات التطوير
+.idea/
+.vscode/
+.DS_Store
