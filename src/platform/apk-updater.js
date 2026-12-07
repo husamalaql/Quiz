@@ -16,6 +16,8 @@ let fileUri = null;
 let listenersReady = false;
 let progressVisible = false;
 let downloadComplete = false;
+let waitingForInstallPermission = false;
+let permissionListenerReady = false;
 
 /* يتحقق من بيانات الإصدار ويختار APK المطابق لمعمارية الجهاز عند كل تشغيل. */
 export async function checkForApkUpdate() {
@@ -36,6 +38,15 @@ export async function checkForApkUpdate() {
     }
 
     updateInfo = { ...metadata, asset };
+    fileUri = (await Filesystem.getUri({ directory: Directory.External, path: DOWNLOAD_PATH })).uri;
+    try {
+      const existing = await Filesystem.stat({ directory: Directory.External, path: DOWNLOAD_PATH });
+      if (Number(existing.size) === Number(asset.size)) {
+        await handleCompleted({ id: downloadRequestId });
+        return;
+      }
+      await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH });
+    } catch {}
     const answer = await showDialog({
       title: "يتوفر تحديث جديد",
       message: "الإصدار " + metadata.version + " متاح للتثبيت.",
@@ -178,6 +189,7 @@ function handleFailed(event) {
 async function installUpdate() {
   if (!fileUri || !downloadComplete) return;
   try {
+    await ensurePermissionReturnListener();
     const permission = await QuizDevice.canInstallUnknownApps();
     if (!permission.granted) {
       const answer = await showDialog({
@@ -189,16 +201,53 @@ async function installUpdate() {
           { label: "إلغاء", value: "cancel", type: "info" }
         ]
       });
-      if (answer === "settings") await QuizDevice.openInstallUnknownAppsSettings();
+      if (answer === "settings") {
+        waitingForInstallPermission = true;
+        await QuizDevice.openInstallUnknownAppsSettings();
+      }
       return;
     }
-    const path = decodeURIComponent(fileUri.replace(/^file:\/\//, ""));
-    const result = await QuizDevice.installApk({ filePath: path });
-    if (!result.completed) throw new Error(result.message || "تعذر فتح مثبت Android.");
-    showToast("تم فتح مثبت Android لإكمال التحديث.", "success");
+    await launchInstaller();
   } catch (error) {
     showToast("تعذر تثبيت التحديث: " + (error.message || "خطأ غير معروف"), "error");
   }
+}
+
+/* يعيد فحص إذن التثبيت عند الرجوع من إعدادات Android ثم يعرض خطوة التثبيت. */
+async function ensurePermissionReturnListener() {
+  if (permissionListenerReady) return;
+  await App.addListener("appStateChange", async ({ isActive }) => {
+    if (!isActive || !waitingForInstallPermission) return;
+    waitingForInstallPermission = false;
+    try {
+      const permission = await QuizDevice.canInstallUnknownApps();
+      if (!permission.granted) {
+        showToast("لم يتم منح إذن تثبيت التطبيقات من هذا المصدر.", "warning");
+        return;
+      }
+      const answer = await showDialog({
+        title: "تم السماح بالتثبيت",
+        message: "هل تريد تثبيت التحديث الذي تم تنزيله؟",
+        type: "success",
+        actions: [
+          { label: "تثبيت", value: "install", type: "success" },
+          { label: "لاحقاً", value: "later", type: "info" }
+        ]
+      });
+      if (answer === "install") await launchInstaller();
+    } catch (error) {
+      showToast("تعذر التحقق من إذن التثبيت.", "warning");
+    }
+  });
+  permissionListenerReady = true;
+}
+
+/* يفتح مثبت Android باستخدام FileProvider وصلاحية قراءة مؤقتة لملف APK. */
+async function launchInstaller() {
+  const path = decodeURIComponent(fileUri.replace(/^file:\/\//, ""));
+  const result = await QuizDevice.installApk({ filePath: path });
+  if (!result.completed) throw new Error(result.message || "تعذر فتح مثبت Android.");
+  showToast("تم فتح مثبت Android لإكمال التحديث.", "success");
 }
 
 /* يلغي التنزيل بعد موافقة المستخدم ويحذف الملف الجزئي فقط. */
