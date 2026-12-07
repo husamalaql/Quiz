@@ -1,11 +1,14 @@
 name: Android Release APK
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+
 permissions:
   contents: write
+
+concurrency:
+  group: quiz-android-release
+  cancel-in-progress: false
 
 jobs:
   build-release-apk:
@@ -13,20 +16,21 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Checkout source
+      - name: Checkout selected branch
         uses: actions/checkout@v4
 
       - name: Resolve release version
         id: version
         shell: bash
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "صيغة الإصدار غير صحيحة: $TAG"
+          set -euo pipefail
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "إصدار package.json غير صالح: $VERSION" >&2
             exit 1
           fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -46,7 +50,7 @@ jobs:
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Build web application
         run: npm run build
@@ -79,84 +83,53 @@ jobs:
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
             if [[ -z "${!name:-}" ]]; then
-              echo "GitHub Actions secret missing: $name"
+              echo "GitHub Actions secret missing: $name" >&2
               exit 1
             fi
           done
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/quiz-release.jks"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          test -s "$ANDROID_KEYSTORE_PATH"
 
-          python3 - <<'PY'
-          from pathlib import Path
+          mkdir -p android/app
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/quiz-release.jks
+          test -s android/app/quiz-release.jks
+          keytool -list -keystore android/app/quiz-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
 
-          # يضيف إعدادات التوقيع وتقسيم ملفات APK إلى مشروع Android الذي يولّده Capacitor.
-          gradle_file = Path("android/app/build.gradle")
-          if not gradle_file.is_file():
-              raise SystemExit("ملف build.gradle غير موجود أو أن قالب Android يستخدم صيغة غير متوقعة.")
-
-          gradle_file.write_text(
-              gradle_file.read_text(encoding="utf-8")
-              + """
-
-          // إعداد إصدار Release موقّع وإنتاج APK مستقل لكل معمارية.
-          android {
-              signingConfigs {
-                  release {
-                      storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
-                  }
-              }
-
-              defaultConfig {
-                  versionCode System.getenv("ANDROID_VERSION_CODE").toInteger()
-                  versionName System.getenv("APP_VERSION")
-              }
-
-              buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                      minifyEnabled true
-                      shrinkResources true
-                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-                  }
-              }
-
-              splits {
-                  abi {
-                      enable true
-                      reset()
-                      include 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
-                      universalApk false
-                  }
-              }
-          }
-          """,
-              encoding="utf-8",
-          )
-          PY
+          node scripts/configure-android-release.mjs
 
       - name: Build signed APKs only
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease
 
-      - name: Verify four ABI APKs
-        id: apks
+      - name: Verify four signed ABI APKs
         shell: bash
         run: |
           set -euo pipefail
+          APK_DIR="android/app/build/outputs/apk/release"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           mkdir -p "$GITHUB_WORKSPACE/release-apks"
-          find android/app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/release-apks/" \;
-          ls -lh "$GITHUB_WORKSPACE/release-apks"
-          count=$(find "$GITHUB_WORKSPACE/release-apks" -maxdepth 1 -type f -name '*.apk' | wc -l)
-          if [[ "$count" -ne 4 ]]; then
-            echo "Expected 4 ABI APKs, found $count"
+
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            APK="$APK_DIR/app-$ABI-release.apk"
+            if [[ ! -s "$APK" ]]; then
+              echo "Missing APK for ABI: $ABI" >&2
+              find "$APK_DIR" -maxdepth 2 -type f -print || true
+              exit 1
+            fi
+            "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+            cp "$APK" "$GITHUB_WORKSPACE/release-apks/"
+          done
+
+          COUNT=$(find "$GITHUB_WORKSPACE/release-apks" -maxdepth 1 -type f -name '*.apk' | wc -l)
+          if [[ "$COUNT" -ne 4 ]]; then
+            echo "Expected 4 ABI APKs, found $COUNT" >&2
             exit 1
           fi
+          ls -lh "$GITHUB_WORKSPACE/release-apks"
 
-      - name: Publish GitHub Release and remove older releases
+      - name: Remove signing key
+        if: always()
+        run: rm -f android/app/quiz-release.jks
+
+      - name: Publish APKs and remove older releases
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -166,14 +139,15 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           APK_FILES=(release-apks/*.apk)
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${APK_FILES[@]}" --clobber
             gh release edit "$TAG" --title "Quiz $VERSION"
           else
-            gh release create "$TAG" "${APK_FILES[@]}" --title "Quiz $VERSION" --generate-notes
+            gh release create "$TAG" "${APK_FILES[@]}" --title "Quiz $VERSION" --generate-notes --target "$GITHUB_SHA"
           fi
 
-          while IFS= read -r old_tag; do
-            [[ -z "$old_tag" || "$old_tag" == "$TAG" ]] && continue
-            gh release delete "$old_tag" --yes
-          done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          while IFS= read -r OLD_TAG; do
+            [[ -z "$OLD_TAG" || "$OLD_TAG" == "$TAG" ]] && continue
+            gh release delete "$OLD_TAG" --yes
+          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
