@@ -103,7 +103,7 @@ cd android && ./gradlew assembleDebug
 بناء APK والتحقق من ملفات المشروع لا يثبتان عمل البصمة أو التحديث الهوائي على جهاز حقيقي؛ يلزم تثبيت التطبيق واختبار الوظائف على هاتف Android فعلي.
 ## بناء Android ونشر الإصدارات
 
-يعمل سير العمل `Android Release APK` عند دفع وسم إصدار مثل `v0.1.0` أو تشغيله يدوياً من GitHub Actions مع تحديد رقم الإصدار. ينتج أربعة ملفات APK موقّعة مستقلة لمعالجات `arm64-v8a` و`armeabi-v7a` و`x86` و`x86_64`. لا ينشئ السير العمل ملف AAB.
+يعمل سير العمل `Android Release APK` عند دفع وسم إصدار مثل `v0.1.0` إلى GitHub. ينتج أربعة ملفات APK موقّعة مستقلة لمعالجات `arm64-v8a` و`armeabi-v7a` و`x86` و`x86_64`. لا ينشئ السير العمل ملف AAB.
 
 يقلل البناء الحجم عبر R8 وإزالة الموارد غير المستخدمة. أضف الأسرار التالية من Settings > Secrets and variables > Actions قبل تشغيل البناء:
 
@@ -114,4 +114,13 @@ cd android && ./gradlew assembleDebug
 
 بعد نجاح البناء، ينشر السير العمل ملفات APK الأربعة في GitHub Releases ويحذف الإصدارات السابقة مع الإبقاء على الأحدث فقط. لا يحذف وسوم Git (Tags) ولا سجلات Actions. لا ترفع ملف JKS أو كلمات المرور إلى المستودع.
 
-لتشغيل البناء يدوياً: افتح تبويب Actions، اختر `Android Release APK`، ثم `Run workflow` وأدخل الإصدار بصيغة `vX.Y.Z`.
+لتشغيل البناء، ادفع وسم الإصدار إلى GitHub بعد تحديث الفرع:
+
+```bash
+git checkout feature/login-branding-ota
+git pull origin feature/login-branding-ota
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+استخدم رقماً جديداً في كل إصدار لاحق، مثل `v0.1.1`.
