@@ -27,7 +27,7 @@ export function createUpdateService() {
 
       try {
         otaResult = await CapacitorUpdater.getLatest();
-        if (otaResult.url && !otaResult.breaking && !otaResult.error) {
+        if (otaResult.url && !otaResult.breaking && !otaResult.major && !otaResult.error) {
           pendingUpdate = { type: "ota", update: otaResult };
           return { available: true, type: "ota", version: otaResult.version };
         }
@@ -47,7 +47,7 @@ export function createUpdateService() {
         return { available: true, type: "apk", version: apk.version, downloaded: apk.downloaded };
       }
 
-      if (otaResult?.breaking) {
+      if (otaResult?.breaking || otaResult?.major) {
         throw new Error("يتطلب هذا التحديث إصدار APK أحدث، لكن بيانات APK الجديدة غير متاحة حالياً.");
       }
       if (otaError) {
