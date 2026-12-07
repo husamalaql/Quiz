@@ -10,15 +10,20 @@
     "cap:sync": "cap sync",
     "android:add": "cap add android",
     "android:open": "cap open android",
-    "android:permission": "node scripts/ensure-android-permission.mjs"
+    "android:permission": "node scripts/ensure-android-permission.mjs",
+    "android:updater": "node scripts/configure-android-updater.mjs"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.0.0",
     "@capacitor/splash-screen": "^8.0.0",
+    "@capgo/capacitor-downloader": "^8.12.1",
     "@capgo/capacitor-native-biometric": "^8.9.3",
-    "@capgo/capacitor-updater": "^8.3.4"
+    "@capgo/capacitor-updater": "^8.3.4",
+    "@m430/capacitor-app-install": "*"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

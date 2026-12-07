@@ -1,17 +1,13 @@
 name: Android Release APK
-
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: write
-
 concurrency:
   group: quiz-release
   cancel-in-progress: false
-
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -22,11 +18,9 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Resolve release version
         id: version
         shell: bash
@@ -37,60 +31,50 @@ jobs:
             echo "إصدار package.json غير صالح: $VERSION" >&2
             exit 1
           fi
-          echo "tag=apk-latest" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "سيتم تحديث إصدار APK الثابت: apk-latest ($VERSION)"
-
       - name: Validate signing secrets
         shell: bash
         run: |
           set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!name:-}" ]]; then
-              echo "GitHub Actions secret $name is missing." >&2
-              exit 1
-            fi
+            if [[ -z "${!name:-}" ]]; then echo "GitHub Actions secret $name is missing." >&2; exit 1; fi
           done
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-
       - name: Build web application
         run: npm run build
-
       - name: Generate Android project
         run: npx cap add android
-
       - name: Generate Android app icons
         run: npx capacitor-assets generate --android --iconBackgroundColor '#172B4D' --splashBackgroundColor '#172B4D'
-
       - name: Sync Capacitor plugins
         run: npx cap sync android
-
       - name: Enable biometric permission
         run: npm run android:permission
-
-      - name: Verify biometric permission
-        run: grep -q 'android.permission.USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml
-
+      - name: Configure APK update installation and device ABI bridge
+        run: npm run android:updater
+      - name: Verify Android update configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'android.permission.USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' android/app/src/main/AndroidManifest.xml
+          grep -q 'androidx.core.content.FileProvider' android/app/src/main/AndroidManifest.xml
+          test -s android/app/src/main/java/com/husam/quiz/QuizDevicePlugin.java
       - name: Configure release signing and ABI outputs
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
@@ -103,11 +87,9 @@ jobs:
           test -s android/app/quiz-release.jks
           keytool -list -keystore android/app/quiz-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           node scripts/configure-android-release.mjs
-
       - name: Build signed APKs only
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease
-
       - name: Verify four signed ABI APKs
         shell: bash
         run: |
@@ -116,39 +98,68 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             FILE="$APK_DIR/app-$ABI-release.apk"
-            if [[ ! -s "$FILE" ]]; then
-              echo "Missing APK for ABI: $ABI" >&2
-              find "$APK_DIR" -maxdepth 2 -type f -print || true
-              exit 1
-            fi
+            if [[ ! -s "$FILE" ]]; then echo "Missing APK for ABI: $ABI" >&2; find "$APK_DIR" -maxdepth 2 -type f -print || true; exit 1; fi
             "$BUILD_TOOLS/apksigner" verify --verbose "$FILE"
           done
-          ls -lh "$APK_DIR"/*-release.apk
-
-      - name: Remove signing key from workspace
-        if: always()
-        run: rm -f android/app/quiz-release.jks
-
-      - name: Publish APK files to the rolling GitHub Release
+      - name: Generate public update metadata
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
         shell: bash
         run: |
           set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFile, writeFile } from 'node:fs/promises';
+          const files = [
+            ['arm64-v8a', 'app-arm64-v8a-release.apk'],
+            ['armeabi-v7a', 'app-armeabi-v7a-release.apk'],
+            ['x86', 'app-x86-release.apk'],
+            ['x86_64', 'app-x86_64-release.apk']
+          ];
+          const assets = [];
+          for (const [abi, fileName] of files) {
+            const bytes = await readFile('android/app/build/outputs/apk/release/' + fileName);
+            assets.push({ abi, fileName, size: bytes.length,
+              sha256: createHash('sha256').update(bytes).digest('hex'),
+              downloadUrl: 'https://github.com/' + process.env.GITHUB_REPOSITORY + '/releases/download/apk-latest/' + fileName });
+          }
+          const metadata = {
+            appId: 'com.husam.quiz',
+            version: process.env.APP_VERSION,
+            versionCode: Number(process.env.ANDROID_VERSION_CODE),
+            releaseNotes: 'إصدار Quiz ' + process.env.APP_VERSION,
+            changes: ['تحديث التطبيق', 'تحسينات داخلية وإصلاحات'],
+            assets
+          };
+          await writeFile('update.json', JSON.stringify(metadata, null, 2) + '\n');
+          NODE
+          test -s update.json
+      - name: Remove signing key from workspace
+        if: always()
+        run: rm -f android/app/quiz-release.jks
+      - name: Publish APKs and metadata to rolling GitHub Release
+        shell: bash
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          set -euo pipefail
           if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create apk-latest \
-              --title "Quiz Android APK Updates" \
-              --notes "ملفات APK مستقلة لمعالجات Android المختلفة." \
-              --prerelease \
-              --target "$GITHUB_SHA" \
-              --repo "$GITHUB_REPOSITORY"
+            gh release create apk-latest --title "Quiz Android APK Updates" --notes "ملفات APK لمعالجات Android." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           fi
           gh release upload apk-latest \
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk \
             android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk \
             android/app/build/outputs/apk/release/app-x86-release.apk \
             android/app/build/outputs/apk/release/app-x86_64-release.apk \
-            --clobber \
-            --repo "$GITHUB_REPOSITORY"
-
+            update.json --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit apk-latest --title "Quiz $APP_VERSION (build $ANDROID_VERSION_CODE)" --notes "إصدار Quiz $APP_VERSION. ملفات APK الأربعة وبيانات التحديث متاحة للتنزيل."
+      - name: Point rolling release tag to source commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/apk-latest" -f sha="$GITHUB_SHA" -F force=true
       - name: Keep only the newest GitHub Release
         shell: bash
         env:
@@ -158,6 +169,5 @@ jobs:
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' |
           while IFS= read -r OLD_TAG; do
             [[ -z "$OLD_TAG" || "$OLD_TAG" == "$CURRENT_TAG" ]] && continue
-            echo "Deleting previous GitHub Release: $OLD_TAG"
             gh release delete "$OLD_TAG" --yes
           done

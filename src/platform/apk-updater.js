@@ -1,0 +1,222 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Filesystem, Directory } from "@capacitor/filesystem";
+import { CapacitorDownloader } from "@capgo/capacitor-downloader";
+import { AppInstallPlugin } from "@m430/capacitor-app-install";
+import { showToast } from "../components/toast/toast.js";
+import { showDialog, updateDialogProgress, closeDialog } from "../components/dialog/dialog.js";
+
+const QuizDevice = registerPlugin("QuizDevice");
+const METADATA_URL = "https://github.com/husamalaql/Quiz/releases/download/apk-latest/update.json";
+const DOWNLOAD_ID = "quiz-apk-update";
+const DOWNLOAD_PATH = "updates/quiz-update.apk";
+let activeId = null;
+let updateInfo = null;
+let fileUri = null;
+let listenersReady = false;
+let progressVisible = false;
+let downloadComplete = false;
+
+/* يتحقق من بيانات الإصدار ويختار APK المطابق لمعمارية الجهاز عند كل تشغيل. */
+export async function checkForApkUpdate() {
+  if (Capacitor.getPlatform() !== "android" || !navigator.onLine) return;
+  try {
+    const response = await fetch(METADATA_URL, { cache: "no-store" });
+    if (!response.ok) throw new Error("تعذر قراءة بيانات الإصدار.");
+    const metadata = await response.json();
+    validateMetadata(metadata);
+    const installed = await App.getInfo();
+    if (Number(metadata.versionCode) <= Number(installed.build || 0)) return;
+
+    const device = await QuizDevice.getSupportedAbis();
+    const asset = metadata.assets.find((item) => device.abis.includes(item.abi));
+    if (!asset) {
+      showToast("لا يتوفر تحديث متوافق مع معمارية هذا الجهاز.", "warning");
+      return;
+    }
+
+    updateInfo = { ...metadata, asset };
+    const answer = await showDialog({
+      title: "يتوفر تحديث جديد",
+      message: "الإصدار " + metadata.version + " متاح للتثبيت.",
+      details: "حجم الملف: " + formatBytes(asset.size) + "\nنوع التغييرات: " + (metadata.changes || []).join("، "),
+      type: "info",
+      actions: [
+        { label: "تنزيل التحديث", value: "download", type: "success" },
+        { label: "إلغاء", value: "cancel", type: "info" }
+      ]
+    });
+    if (answer === "download") await beginDownload();
+  } catch (error) {
+    console.warn("APK update check failed:", error);
+  }
+}
+
+/* يبدأ التنزيل الأصلي الذي يستمر عند تصغير التطبيق أو إخفاء نافذة التقدم. */
+async function beginDownload() {
+  if (!updateInfo || activeId) return;
+  try {
+    await prepareListeners();
+    await Filesystem.mkdir({ directory: Directory.Data, path: "updates", recursive: true }).catch(() => {});
+    fileUri = (await Filesystem.getUri({ directory: Directory.Data, path: DOWNLOAD_PATH })).uri;
+    await Filesystem.deleteFile({ directory: Directory.Data, path: DOWNLOAD_PATH }).catch(() => {});
+    downloadComplete = false;
+    progressVisible = true;
+
+    const taskPromise = CapacitorDownloader.download({
+      id: DOWNLOAD_ID,
+      url: updateInfo.asset.downloadUrl,
+      destination: fileUri,
+      notification: "progress",
+      priority: "high"
+    });
+    const result = await showDialog({
+      title: "تنزيل تحديث التطبيق",
+      message: "جارٍ تنزيل الإصدار " + updateInfo.version + ". يمكنك المتابعة وسيستمر التنزيل في الخلفية.",
+      type: "info",
+      progress: 0,
+      actions: [
+        { label: "متابعة", value: "continue", type: "success" },
+        { label: "إلغاء", value: "cancel", type: "danger" }
+      ]
+    });
+    const task = await taskPromise;
+    activeId = task.id;
+    if (result === "cancel") {
+      const confirm = await showDialog({
+        title: "إلغاء التنزيل",
+        message: "هل تريد إلغاء تنزيل التحديث؟",
+        type: "warning",
+        actions: [
+          { label: "إلغاء التنزيل", value: "stop", type: "danger" },
+          { label: "متابعة التنزيل", value: "continue", type: "success" }
+        ]
+      });
+      if (confirm === "stop") {
+        await cancelDownload();
+        return;
+      }
+    }
+    progressVisible = false;
+    if (task.state === "DONE") await handleCompleted({ id: task.id });
+    if (task.state === "ERROR") handleFailed({ id: task.id, error: "فشل التنزيل." });
+  } catch (error) {
+    activeId = null;
+    progressVisible = false;
+    closeDialog();
+    showToast("تعذر بدء تنزيل التحديث: " + (error.message || "خطأ غير معروف"), "error");
+  }
+}
+
+/* يربط أحداث تقدم التنزيل واكتماله وفشله مرة واحدة. */
+async function prepareListeners() {
+  if (listenersReady) return;
+  await CapacitorDownloader.addListener("downloadProgress", (event) => {
+    if (event.id !== activeId && event.id !== DOWNLOAD_ID) return;
+    const percent = Number(event.progress || 0) * 100;
+    if (progressVisible) updateDialogProgress(percent);
+  });
+  await CapacitorDownloader.addListener("downloadCompleted", handleCompleted);
+  await CapacitorDownloader.addListener("downloadFailed", handleFailed);
+  listenersReady = true;
+}
+
+/* يعرض سؤال التثبيت بعد اكتمال التنزيل ويحتفظ بالملف عند التأجيل. */
+async function handleCompleted(event) {
+  if (event.id !== activeId && event.id !== DOWNLOAD_ID) return;
+  downloadComplete = true;
+  activeId = null;
+  progressVisible = false;
+  closeDialog();
+  const answer = await showDialog({
+    title: "اكتمل التنزيل",
+    message: "تم تنزيل التحديث. هل تريد التثبيت الآن؟",
+    details: "الإصدار: " + updateInfo.version + "\nالحجم: " + formatBytes(updateInfo.asset.size),
+    type: "success",
+    actions: [
+      { label: "تثبيت", value: "install", type: "success" },
+      { label: "إلغاء", value: "later", type: "info" }
+    ]
+  });
+  if (answer === "install") {
+    await installUpdate();
+    return;
+  }
+  const later = await showDialog({
+    title: "تأجيل التحديث",
+    message: "هل أنت متأكد من تجاهل التحديث حالياً والتحديث لاحقاً؟",
+    type: "warning",
+    actions: [
+      { label: "تثبيت", value: "install", type: "success" },
+      { label: "لاحقاً", value: "later", type: "info" }
+    ]
+  });
+  if (later === "install") await installUpdate();
+}
+
+/* يعرض خطأ التنزيل دون حذف بيانات التطبيق أو ملف الإصدار الحالي. */
+function handleFailed(event) {
+  if (event.id !== activeId && event.id !== DOWNLOAD_ID) return;
+  activeId = null;
+  progressVisible = false;
+  closeDialog();
+  showToast("فشل تنزيل التحديث: " + (event.error || "تحقق من اتصال الإنترنت."), "error");
+}
+
+/* يطلب إذن Android عند الحاجة ثم يفتح مثبت الحزم الرسمي للمستخدم. */
+async function installUpdate() {
+  if (!fileUri || !downloadComplete) return;
+  try {
+    const permission = await AppInstallPlugin.canInstallUnknownApps();
+    if (!permission.granted) {
+      const answer = await showDialog({
+        title: "السماح بالتثبيت",
+        message: "يتطلب تثبيت التحديث السماح لهذا التطبيق بتثبيت التطبيقات من هذا المصدر.",
+        type: "warning",
+        actions: [
+          { label: "فتح الإعدادات", value: "settings", type: "success" },
+          { label: "إلغاء", value: "cancel", type: "info" }
+        ]
+      });
+      if (answer === "settings") await AppInstallPlugin.openInstallUnknownAppsSettings();
+      return;
+    }
+    const path = decodeURIComponent(fileUri.replace(/^file:\/\//, ""));
+    const result = await AppInstallPlugin.installApk({ filePath: path });
+    if (!result.completed) throw new Error(result.message || "تعذر فتح مثبت Android.");
+    showToast("تم فتح مثبت Android لإكمال التحديث.", "success");
+  } catch (error) {
+    showToast("تعذر تثبيت التحديث: " + (error.message || "خطأ غير معروف"), "error");
+  }
+}
+
+/* يلغي التنزيل بعد موافقة المستخدم ويحذف الملف الجزئي فقط. */
+async function cancelDownload() {
+  if (activeId) await CapacitorDownloader.stop({ id: activeId }).catch(() => {});
+  activeId = null;
+  downloadComplete = false;
+  progressVisible = false;
+  closeDialog();
+  await Filesystem.deleteFile({ directory: Directory.Data, path: DOWNLOAD_PATH }).catch(() => {});
+  showToast("تم إلغاء تنزيل التحديث.", "info");
+}
+
+/* يتحقق من بنية البيانات ويقيد التنزيل بروابط إصدارات المستودع الرسمي. */
+function validateMetadata(data) {
+  if (!data || data.appId !== "com.husam.quiz" || typeof data.version !== "string" ||
+      !Number.isSafeInteger(Number(data.versionCode)) || !Array.isArray(data.assets) || data.assets.length !== 4) {
+    throw new Error("بيانات تحديث APK غير صالحة.");
+  }
+  for (const item of data.assets) {
+    if (!["arm64-v8a", "armeabi-v7a", "x86", "x86_64"].includes(item.abi) ||
+        typeof item.downloadUrl !== "string" ||
+        !item.downloadUrl.startsWith("https://github.com/husamalaql/Quiz/releases/download/apk-latest/") ||
+        !Number.isFinite(Number(item.size))) throw new Error("بيانات ملف APK غير صالحة.");
+  }
+}
+
+/* يعرض حجم الملف بوحدة مناسبة للقراءة. */
+function formatBytes(value) {
+  const size = Number(value) || 0;
+  return size < 1048576 ? Math.max(1, Math.round(size / 1024)) + " KB" : (size / 1048576).toFixed(2) + " MB";
+}

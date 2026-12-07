@@ -4,117 +4,62 @@
 
 ## التقنيات
 
-- HTML وCSS وJavaScript
-- Vite
+- HTML وCSS وJavaScript وVite
 - Capacitor 8
-- IndexedDB للمتصفح
-- SQLite لتطبيق Android
-- Native Biometric لتسجيل الدخول البيومتري على Android
-- Capgo Capacitor Updater لتحديثات OTA لطبقة الويب
+- IndexedDB للويب وSQLite على Android
+- Capgo Native Biometric للبصمة
+- Capgo Updater لتحديثات OTA
+- Capgo Downloader لتنزيل APK بالخلفية
+- App Install لفتح مثبت Android بإذن المستخدم
 
-## تشغيل نسخة الويب
+## تشغيل الويب
 
-يتطلب Node.js 20.19+ أو 22.12+ بما يتوافق مع Vite 7.
+يتطلب Node.js 20.19+ أو 22.12+.
 
 ```bash
 npm install
 npm run dev
-```
-
-لبناء ملفات الموقع:
-
-```bash
 npm run build
 ```
 
-## إعداد تطبيق Android
-
-يتطلب Android Studio وAndroid SDK.
+## إعداد Android
 
 ```bash
 npm install
 npm run android:add
 npx cap sync android
-npm run android:open
-```
-
-يُضاف إذن `android.permission.USE_BIOMETRIC` تلقائياً بعد مزامنة Capacitor عبر:
-
-```bash
 npm run android:permission
+npm run android:updater
 ```
 
-يتحقق السكربت من وجود الإذن ويضيفه إلى `AndroidManifest.xml` عند الحاجة.
+تضيف سكربتات الإعداد إذن البصمة وإذن تثبيت APK وFileProvider وجسر قراءة معمارية الجهاز.
+
+## تحديث APK
+
+يفحص التطبيق إصدار APK عند كل تشغيل على Android عند توفر الإنترنت. يقرأ ملف `update.json` من إصدار GitHub Release الثابت `apk-latest` في المستودع العام نفسه. يتضمن الملف الإصدار ورقم البناء وملاحظات التغييرات وحجم كل APK وبصمة SHA-256 ورابطه.
+
+يختار التطبيق ملف APK المطابق لقائمة `Build.SUPPORTED_ABIS` الفعلية على الجهاز. ينفذ التنزيل عبر Android DownloadManager ويستمر بعد إخفاء نافذة التقدم أو انتقال التطبيق للخلفية. يفتح التثبيت مثبت Android الرسمي بعد إذن المستخدم؛ لا يمكن تثبيت APK بصمت.
+
+ينشر سير عمل Android Release أربعة ملفات APK موقعة وملف `update.json`، ثم يوجه الوسم `apk-latest` إلى Commit المصدر الذي أنتج الإصدار. لا ينشئ سير العمل مستودع نشر منفصلاً.
 
 ## تحديثات OTA
 
-يستخدم التطبيق Capgo لتحديث ملفات HTML وCSS وJavaScript فقط. يفحص التطبيق التحديث عند تشغيله من حالة الإغلاق، وتبقى شاشة البداية ظاهرة حتى يكتمل الفحص وتطبيق التحديث إن وجد. إذا لم يتوفر الإنترنت أو تعذر الوصول إلى الخدمة، يستمر التطبيق بالنسخة المحلية المتاحة.
+يستخدم التطبيق Capgo لتحديث HTML وCSS وJavaScript فقط. يتطلب النشر حساب Capgo، تطبيق Android بالمعرف `com.husam.quiz`، قناة `production`، وGitHub Secret باسم `CAPGO_API_KEY`. لا تضع المفتاح في ملفات المشروع.
 
-### إعداد Capgo مرة واحدة
+تغيير إضافة Capacitor أو صلاحيات Android أو كود Android الأصلي يتطلب APK جديداً. النسخة القديمة التي لا تحتوي إضافة Capgo تحتاج تثبيت APK مرة واحدة لتفعيل OTA.
 
-1. أنشئ حساباً في [Capgo](https://capgo.app/).
-2. أضف تطبيق Android بمعرف `com.husam.quiz`.
-3. أنشئ قناة باسم `production` واجعلها قناة التنزيل الافتراضية للتطبيق.
-4. أنشئ API Key مخصصاً للنشر الآلي.
-5. في مستودع GitHub افتح Settings ثم Secrets and variables ثم Actions، وأنشئ Repository Secret بالاسم `CAPGO_API_KEY` وضع فيه المفتاح.
-6. بعد تثبيت APK جديد يحتوي إضافة Capgo، سيقوم سير العمل `.github/workflows/ota-publish.yml` ببناء حزمة الويب ونشر التغييرات إلى قناة production تلقائياً عند الدفع إلى main.
+## قاعدة البيانات والبصمة
 
-يمكن نشر الحزمة يدوياً بعد إعداد الحساب:
-
-```bash
-npm install
-npm run build
-npx @capgo/cli@latest bundle upload com.husam.quiz --channel=production --delta --auto-bump patch --apikey YOUR_CAPGO_API_KEY
-```
-
-لا تضع مفتاح API داخل ملفات المشروع أو في المستودع.
-
-### حدود OTA
-
-- تحديثات HTML وCSS وJavaScript فقط يمكن إرسالها عبر OTA.
-- تثبيت إضافة Capacitor أو تغيير صلاحيات Android أو إعدادات Gradle أو أي كود أصلي يتطلب بناء APK وتثبيته.
-- APK الذي لا يحتوي إضافة Capgo لا يستطيع استقبال تحديثات OTA. لذلك يلزم تثبيت APK جديد مرة واحدة لتفعيل هذه الميزة.
-- لا يكتمل النشر التلقائي قبل إنشاء تطبيق Capgo وقناة production وإضافة GitHub Secret المذكور أعلاه.
-
-## حساب المدير الافتراضي
-
-عند إنشاء قاعدة البيانات لأول مرة وخلو جدول المدرسين، يضاف الحساب التالي:
-
-- اسم المدرس: المدير
-- الهاتف: فارغ
-- العنوان: فارغ
-- كلمة المرور الأولية: 1234
-
-لا تحفظ كلمة المرور الأصلية في قاعدة البيانات؛ تحفظ تجزئة PBKDF2 مع ملح مستقل.
-
-## قاعدة البيانات
-
-- الويب: IndexedDB داخل المتصفح.
-- Android: SQLite محلية على الجهاز.
+- الويب: IndexedDB.
+- Android: SQLite محلية.
 - جدول المدرسين: `teachers`.
-- معرف `id` رقم صحيح تلقائي، و`uuid` معرف فريد.
+- عند خلو قاعدة البيانات يضاف حساب المدير الافتراضي بكلمة المرور الأولية `1234`، وتحفظ كلمة المرور كتجزئة PBKDF2.
+- تتطلب البصمة جهاز Android متوافقاً وبصمة مسجلة.
 
-## البصمة
+## النوافذ والإشعارات
 
-تسجيل الدخول بالبصمة مدعوم في تطبيق Android من خلال مخزن بيانات الاعتماد المحمي ببصمة الجهاز. بعد أول دخول صحيح بكلمة المرور، يحاول التطبيق تفعيل الحفظ المحمي. نسخة المتصفح تعرض إشعاراً بأن البصمة غير متاحة حالياً؛ لا تستخدم محاكاة شكلية للمصادقة البيومترية.
+مكون Toast للإشعارات القصيرة، ونافذة رسائل موحدة للقرارات وحالات التحديث. النافذة تتكيف مع طول النص، وتدعم التمرير وشريط التقدم وألوان أزرار حسب نوع العملية.
 
-## الإشعارات
+## بناء APK تجريبي
 
-مكون Toast مشترك بأربعة أنواع: نجاح، خطأ، معلومة، تحذير. مدة العرض خمس ثوانٍ، والعرض مرن مع حد أقصى للارتفاع.
-
-## بناء APK آلياً
-
-عند الدفع إلى فرع `main` أو تشغيل سير العمل يدوياً من تبويب Actions، ينفذ GitHub Actions بناء الويب، وينشئ مشروع Android، ويزامن الإضافات، ويضيف إذن البصمة، ثم يبني APK تجريبياً ويرفعه كملف Artifact باسم `quiz-debug-apk` لمدة 14 يوماً. هذا ملف Debug غير موقّع للنشر على المتجر.
-
-لتنفيذ البناء محلياً بعد تجهيز Android SDK:
-
-```bash
-npm install
-npm run build
-npx cap add android
-npx cap sync android
-npm run android:permission
-cd android && ./gradlew assembleDebug
-```
-
-بناء APK والتحقق من ملفات المشروع لا يثبتان عمل البصمة على جهاز حقيقي؛ يلزم تثبيت التطبيق على هاتف Android مع بصمة مسجلة واختبار الدخول الفعلي.
+سير عمل Android APK ينشئ نسخة Debug غير موقعة ويرفعها كـ Artifact لمدة 14 يوماً. نجاح البناء لا يثبت اختبار التثبيت أو البصمة على هاتف حقيقي؛ يلزم اختبار الجهاز الفعلي.
