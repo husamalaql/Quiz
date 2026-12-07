@@ -3,6 +3,9 @@ name: Android APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "apk-update-manifest.json"
+      - "live-update-manifest.json"
   workflow_dispatch:
 
 permissions:
