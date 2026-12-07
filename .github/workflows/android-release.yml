@@ -75,6 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'android.permission.USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' android/app/src/main/AndroidManifest.xml
           grep -q 'androidx.core.content.FileProvider' android/app/src/main/AndroidManifest.xml
           test -s android/app/src/main/java/com/husam/quiz/QuizDevicePlugin.java
