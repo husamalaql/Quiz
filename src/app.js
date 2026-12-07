@@ -16,6 +16,13 @@ export function startApplication(teacherRepository) {
     app.className = "auth-page";
     app.innerHTML = `
       <section class="auth-card" aria-label="تسجيل الدخول">
+        <header class="auth-heading">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>
+            <path d="M3 12h12m-5-5 5 5-5 5"/>
+          </svg>
+          <h1>تسجيل الدخول</h1>
+        </header>
         <form id="login-form" class="auth-form" autocomplete="on">
           <input
             class="auth-field"
