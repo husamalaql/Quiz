@@ -47,6 +47,28 @@ button {
   box-shadow: var(--shadow-card);
 }
 
+.auth-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  color: var(--color-primary);
+}
+
+.auth-heading h1 {
+  margin: 0;
+  color: #172033;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.auth-heading svg {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+}
+
 .auth-form {
   display: grid;
   gap: 14px;
