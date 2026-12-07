@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { LiveUpdate } from "@capawesome/capacitor-live-update";
+import { ErrorCode, LiveUpdate } from "@capawesome/capacitor-live-update";
 import { checkForApkUpdate, applyApkUpdate } from "./apk-updater.js";
 
 const OTA_MANIFEST_URL = "https://raw.githubusercontent.com/husamalaql/Quiz/main/live-update-manifest.json";
@@ -52,6 +52,12 @@ async function fetchOtaManifest() {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/* يعيد قائمة الحزم المخزنة على الجهاز لتجنب تنزيل حزمة OTA أكثر من مرة. */
+async function getDownloadedBundleIds() {
+  const result = await LiveUpdate.getBundles();
+  return Array.isArray(result.bundleIds) ? result.bundleIds : [];
 }
 
 /* يدير الفحص اليدوي وتطبيق تحديثات APK وOTA دون تنزيل قبل موافقة المستخدم. */
@@ -120,11 +126,13 @@ export function createUpdateService() {
 
       let currentBundle;
       let nextBundle;
+      let downloadedBundleIds;
       try {
         await LiveUpdate.ready();
-        [currentBundle, nextBundle] = await Promise.all([
+        [currentBundle, nextBundle, downloadedBundleIds] = await Promise.all([
           LiveUpdate.getCurrentBundle(),
-          LiveUpdate.getNextBundle()
+          LiveUpdate.getNextBundle(),
+          getDownloadedBundleIds()
         ]);
       } catch (error) {
         throw new Error("تعذر فحص حزمة OTA الحالية: " + (error.message || "خطأ من خدمة التحديث."));
@@ -140,7 +148,9 @@ export function createUpdateService() {
       pendingUpdate = {
         type: "ota",
         manifest,
-        alreadyDownloaded: nextBundle?.bundleId === manifest.bundleId
+        alreadyDownloaded:
+          nextBundle?.bundleId === manifest.bundleId ||
+          downloadedBundleIds.includes(manifest.bundleId)
       };
       return { available: true, type: "ota", version: manifest.version };
     },
@@ -158,14 +168,22 @@ export function createUpdateService() {
       const manifest = pendingUpdate.manifest;
       try {
         if (!pendingUpdate.alreadyDownloaded) {
-          const bundle = await LiveUpdate.downloadBundle({
-            url: manifest.url,
-            bundleId: manifest.bundleId,
-            checksum: manifest.checksum,
-            artifactType: "zip"
-          });
-          if (!bundle) {
-            throw new Error("لم يرجع خادم التحديث حزمة صالحة.");
+          try {
+            await LiveUpdate.downloadBundle({
+              url: manifest.url,
+              bundleId: manifest.bundleId,
+              checksum: manifest.checksum,
+              artifactType: "zip"
+            });
+          } catch (error) {
+            if (error.code !== ErrorCode.BundleAlreadyExists) {
+              throw error;
+            }
+
+            const downloadedBundleIds = await getDownloadedBundleIds();
+            if (!downloadedBundleIds.includes(manifest.bundleId)) {
+              throw error;
+            }
           }
         }
         await LiveUpdate.setNextBundle({ bundleId: manifest.bundleId });
