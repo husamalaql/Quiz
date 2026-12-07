@@ -107,13 +107,15 @@ export function createUpdateService() {
 
       const appInfo = await App.getInfo();
       if (
-        manifest.minAppVersion &&
-        compareVersions(appInfo.version, manifest.minAppVersion) < 0
+        (manifest.minAppVersion &&
+          compareVersions(appInfo.version, manifest.minAppVersion) < 0) ||
+        (manifest.minAppBuild &&
+          Number(appInfo.build || 0) < Number(manifest.minAppBuild))
       ) {
         if (apkError) {
           throw new Error("تحديث الواجهة يتطلب APK أحدث، وتعذر قراءة Manifest الخاص بتحديث APK: " + apkError.message);
         }
-        throw new Error("يتطلب تحديث الواجهة تثبيت APK أحدث: " + manifest.minAppVersion);
+        throw new Error("يتطلب تحديث الواجهة تثبيت APK أحدث أولاً (الحد الأدنى لرقم البناء: " + (manifest.minAppBuild || manifest.minAppVersion) + ").");
       }
 
       let currentBundle;
