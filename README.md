@@ -10,6 +10,7 @@
 - IndexedDB للمتصفح
 - SQLite لتطبيق Android
 - Native Biometric لتسجيل الدخول البيومتري على Android
+- Capgo Capacitor Updater لتحديثات OTA لطبقة الويب
 
 ## تشغيل نسخة الويب
 
@@ -44,6 +45,36 @@ npm run android:permission
 ```
 
 يتحقق السكربت من وجود الإذن ويضيفه إلى `AndroidManifest.xml` عند الحاجة.
+
+## تحديثات OTA
+
+يستخدم التطبيق Capgo لتحديث ملفات HTML وCSS وJavaScript فقط. يفحص التطبيق التحديث عند تشغيله من حالة الإغلاق، وتبقى شاشة البداية ظاهرة حتى يكتمل الفحص وتطبيق التحديث إن وجد. إذا لم يتوفر الإنترنت أو تعذر الوصول إلى الخدمة، يستمر التطبيق بالنسخة المحلية المتاحة.
+
+### إعداد Capgo مرة واحدة
+
+1. أنشئ حساباً في [Capgo](https://capgo.app/).
+2. أضف تطبيق Android بمعرف `com.husam.quiz`.
+3. أنشئ قناة باسم `production` واجعلها قناة التنزيل الافتراضية للتطبيق.
+4. أنشئ API Key مخصصاً للنشر الآلي.
+5. في مستودع GitHub افتح Settings ثم Secrets and variables ثم Actions، وأنشئ Repository Secret بالاسم `CAPGO_API_KEY` وضع فيه المفتاح.
+6. بعد تثبيت APK جديد يحتوي إضافة Capgo، سيقوم سير العمل `.github/workflows/ota-publish.yml` ببناء حزمة الويب ونشر التغييرات إلى قناة production تلقائياً عند الدفع إلى main.
+
+يمكن نشر الحزمة يدوياً بعد إعداد الحساب:
+
+```bash
+npm install
+npm run build
+npx @capgo/cli@latest bundle upload com.husam.quiz --channel=production --delta --auto-bump patch --apikey YOUR_CAPGO_API_KEY
+```
+
+لا تضع مفتاح API داخل ملفات المشروع أو في المستودع.
+
+### حدود OTA
+
+- تحديثات HTML وCSS وJavaScript فقط يمكن إرسالها عبر OTA.
+- تثبيت إضافة Capacitor أو تغيير صلاحيات Android أو إعدادات Gradle أو أي كود أصلي يتطلب بناء APK وتثبيته.
+- APK الذي لا يحتوي إضافة Capgo لا يستطيع استقبال تحديثات OTA. لذلك يلزم تثبيت APK جديد مرة واحدة لتفعيل هذه الميزة.
+- لا يكتمل النشر التلقائي قبل إنشاء تطبيق Capgo وقناة production وإضافة GitHub Secret المذكور أعلاه.
 
 ## حساب المدير الافتراضي
 
