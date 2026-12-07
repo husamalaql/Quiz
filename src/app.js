@@ -65,11 +65,70 @@ export function startApplication(teacherRepository, updateService) {
     `;
 
     const form = document.getElementById("login-form");
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
     const loginButton = document.getElementById("login-button");
     const biometricButton = document.getElementById("biometric-button");
     const updateButton = document.getElementById("update-button");
+    let loginErrorActive = false;
     let pendingUpdate = false;
     let checkingUpdate = false;
+
+    // يمسح حالة الخطأ عند بدء إدخال بيانات جديدة.
+    const clearLoginError = () => {
+      loginErrorActive = false;
+      usernameInput.removeAttribute("aria-invalid");
+      passwordInput.removeAttribute("aria-invalid");
+      usernameInput.classList.remove("login-error-shake");
+      passwordInput.classList.remove("login-error-shake");
+      loginButton.classList.remove("login-error-shake", "login-error-flash");
+    };
+
+    // يهز الهاتف وحقول الدخول والزر عند رفض بيانات المصادقة.
+    const showLoginError = () => {
+      loginErrorActive = true;
+      usernameInput.setAttribute("aria-invalid", "true");
+      passwordInput.setAttribute("aria-invalid", "true");
+
+      [usernameInput, passwordInput, loginButton].forEach((element) => {
+        element.classList.remove("login-error-shake");
+        void element.offsetWidth;
+        element.classList.add("login-error-shake");
+      });
+
+      loginButton.classList.add("login-error-flash");
+      window.setTimeout(() => {
+        loginButton.classList.remove("login-error-flash");
+      }, 1000);
+      window.setTimeout(() => {
+        usernameInput.classList.remove("login-error-shake");
+        passwordInput.classList.remove("login-error-shake");
+        loginButton.classList.remove("login-error-shake");
+      }, 550);
+
+      try {
+        if (typeof navigator.vibrate === "function") {
+          navigator.vibrate([120, 70, 120]);
+        }
+      } catch (error) {
+        console.warn("Device vibration is unavailable:", error);
+      }
+
+      showToast("اسم المستخدم أو كلمة المرور غير صحيحة.", "error", { shake: true });
+    };
+
+    // يعيد تهيئة حقلي الدخول بالكامل عند محاولة تصحيح بيانات غير صحيحة.
+    [usernameInput, passwordInput].forEach((input) => {
+      input.addEventListener("focus", () => {
+        if (!loginErrorActive) return;
+        usernameInput.value = "";
+        passwordInput.value = "";
+        clearLoginError();
+      });
+      input.addEventListener("input", () => {
+        if (loginErrorActive) clearLoginError();
+      });
+    });
 
     // يحدّث نص زر التحديث وحالته لتتغير ألوان إطاره وفق النتيجة الحالية.
     const setUpdateState = (label, state) => {
@@ -109,14 +168,14 @@ export function startApplication(teacherRepository, updateService) {
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const username = document.getElementById("username").value;
-      const password = document.getElementById("password").value;
+      const username = usernameInput.value;
+      const password = passwordInput.value;
 
       loginButton.disabled = true;
       try {
         const teacher = await authService.login(username, password);
         if (!teacher) {
-          showToast("اسم المستخدم أو كلمة المرور غير صحيحة.", "error");
+          showLoginError();
           return;
         }
 
