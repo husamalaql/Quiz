@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { Camera } from "@capacitor/camera";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { LiveUpdate } from "@capawesome/capacitor-live-update";
 import "./styles/main.css";
@@ -7,7 +8,22 @@ import { showToast } from "./components/toast/toast.js";
 import { startApplication } from "./app.js";
 import { createUpdateService } from "./platform/update-service.js";
 
-/* يؤكد جاهزية حزمة OTA قبل بدء التطبيق مع السماح بالتشغيل عند تعذر الفحص. */
+const CAMERA_PERMISSION_REQUESTED_KEY = "quiz.camera.permission-requested";
+
+/* يطلب إذن الكاميرا مرة واحدة عند أول تشغيل لتطبيق Android. */
+async function requestCameraPermissionOnFirstLaunch() {
+  if (
+    Capacitor.getPlatform() !== "android" ||
+    localStorage.getItem(CAMERA_PERMISSION_REQUESTED_KEY) === "1"
+  ) {
+    return;
+  }
+
+  await Camera.requestPermissions({ permissions: ["camera"] });
+  localStorage.setItem(CAMERA_PERMISSION_REQUESTED_KEY, "1");
+}
+
+/* يؤكد جاهزية حزمة OTA ويهيئ التطبيق مع السماح بالتشغيل عند تعذر الفحص. */
 async function bootstrap() {
   try {
     if (Capacitor.getPlatform() === "android") {
@@ -18,6 +34,12 @@ async function bootstrap() {
         }
       } catch (error) {
         console.error("OTA readiness confirmation failed:", error);
+      }
+
+      try {
+        await requestCameraPermissionOnFirstLaunch();
+      } catch (error) {
+        console.error("Camera permission request failed:", error);
       }
     }
 
