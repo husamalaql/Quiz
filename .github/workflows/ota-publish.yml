@@ -81,7 +81,6 @@ jobs:
           APP_BUILD=$(node -p "require('./apk-update-manifest.json').versionCode")
           echo "min_app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
           echo "min_app_build=${APP_BUILD}" >> "$GITHUB_OUTPUT"
-          echo "min_app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
 
       - name: Upload versioned OTA bundle
         env:
