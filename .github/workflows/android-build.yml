@@ -3,9 +3,14 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "apk-update-manifest.json"
-      - "live-update-manifest.json"
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "scripts/**"
+      - "android/**"
+      - "ios/**"
+      - "resources/**"
   workflow_dispatch:
 
 permissions:
