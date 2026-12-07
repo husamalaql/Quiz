@@ -1,0 +1,50 @@
+name: Publish Quiz OTA Update
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quiz-ota-production
+  cancel-in-progress: false
+
+jobs:
+  publish-ota:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CAPGO_API_KEY: ${{ secrets.CAPGO_API_KEY }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Check Capgo credentials
+        if: env.CAPGO_API_KEY == ''
+        run: |
+          echo "::warning::OTA upload skipped. Add the CAPGO_API_KEY GitHub Actions secret after creating the Quiz app and production channel in Capgo."
+
+      - name: Upload delta bundle to Capgo production channel
+        if: env.CAPGO_API_KEY != ''
+        run: |
+          npx --yes @capgo/cli@latest bundle upload com.husam.quiz \
+            --channel=production \
+            --delta \
+            --auto-bump patch \
+            --fail-on-incompatible \
+            --apikey "$CAPGO_API_KEY"
