@@ -128,8 +128,8 @@ jobs:
             appId: 'com.husam.quiz',
             version: process.env.APP_VERSION,
             versionCode: Number(process.env.ANDROID_VERSION_CODE),
-            releaseNotes: 'إصدار Quiz ' + process.env.APP_VERSION,
-            changes: ['تحديث التطبيق', 'تحسينات داخلية وإصلاحات'],
+            releaseNotes: 'إضافة نظام تحديث APK تلقائي مع اختيار المعمارية والتنزيل في الخلفية والتحقق من سلامة الملف.',
+            changes: ['فحص تحديث APK عند تشغيل التطبيق', 'اختيار ملف APK حسب معمارية الجهاز', 'تنزيل بالخلفية مع شريط تقدم وإلغاء', 'التحقق من SHA-256 قبل التثبيت', 'نافذة رسائل موحدة للتحديثات'],
             assets
           };
           await writeFile('update.json', JSON.stringify(metadata, null, 2) + '\n');
