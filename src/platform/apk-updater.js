@@ -28,17 +28,17 @@ async function fetchManifest() {
       signal: controller.signal
     });
     if (!response.ok) {
-      throw new Error("تعذر قراءة Manifest تحديث APK (HTTP " + response.status + ").");
+      throw new Error("تعذر التحقق من التحديث.");
     }
     const manifest = await response.json();
     validateMetadata(manifest);
     return manifest;
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error("انتهت مهلة الاتصال بملف تحديث APK.");
+      throw new Error("انتهت مهلة التحقق.");
     }
     if (error instanceof TypeError) {
-      throw new Error("تعذر الوصول إلى GitHub Raw لقراءة تحديث APK. تحقق من الإنترنت أو قيود الشبكة.");
+      throw new Error("تعذر الاتصال للتحقق من التحديث.");
     }
     throw error;
   } finally {
@@ -200,7 +200,7 @@ async function beginDownload() {
       directory: Directory.External,
       path: DOWNLOAD_PATH
     }).catch(() => {});
-    showToast("تعذر تنزيل تحديث APK: " + (error.message || "خطأ غير معروف."), "error");
+    showToast("تعذر تنزيل التحديث.", "error");
   } finally {
     if (progressListener) await progressListener.remove();
     downloadInProgress = false;
@@ -252,7 +252,7 @@ async function installUpdate() {
     }
     await launchInstaller();
   } catch (error) {
-    showToast("تعذر تثبيت التحديث: " + (error.message || "خطأ غير معروف."), "error");
+    showToast("تعذر تثبيت التحديث.", "error");
   }
 }
 
@@ -265,7 +265,7 @@ async function ensurePermissionReturnListener() {
     try {
       const permission = await QuizDevice.canInstallUnknownApps();
       if (!permission.granted) {
-        showToast("لم يتم منح إذن تثبيت التطبيقات من هذا المصدر.", "warning");
+        showToast("إذن التثبيت غير متاح.", "warning");
         return;
       }
       const answer = await showDialog({
@@ -279,7 +279,7 @@ async function ensurePermissionReturnListener() {
       });
       if (answer === "install") await launchInstaller();
     } catch {
-      showToast("تعذر التحقق من إذن التثبيت.", "warning");
+      showToast("تعذر التحقق من الإذن.", "warning");
     }
   });
   permissionListenerReady = true;
