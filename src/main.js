@@ -6,7 +6,7 @@ import { showToast } from "./components/toast/toast.js";
 import { startApplication } from "./app.js";
 import { createUpdateService } from "./platform/update-service.js";
 
-/* يهيئ قاعدة البيانات ويشغل التطبيق ثم يفحص OTA وتحديث APK على Android. */
+/* يهيئ قاعدة البيانات ويشغل التطبيق ويبلغ Capgo بجاهزية النسخة الحالية. */
 async function bootstrap() {
   try {
     const teacherRepository = await createTeacherRepository();
