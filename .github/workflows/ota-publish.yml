@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: quiz-ota-production
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   publish-ota:
