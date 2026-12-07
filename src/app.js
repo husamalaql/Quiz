@@ -1,4 +1,5 @@
 import { showToast } from "./components/toast/toast.js";
+import packageInfo from "../package.json";
 import { AuthService } from "./domain/auth/auth-service.js";
 import {
   protectCredentialsWithBiometrics,
@@ -6,7 +7,7 @@ import {
 } from "./platform/biometric.js";
 
 /* يدير الانتقال بين شاشة الدخول ولوحة التحكم ويربط الواجهة بخدمات المصادقة. */
-export function startApplication(teacherRepository) {
+export function startApplication(teacherRepository, updateService) {
   const authService = new AuthService(teacherRepository);
   const app = document.getElementById("app");
 
@@ -60,12 +61,52 @@ export function startApplication(teacherRepository) {
           </svg>
           <span>الدخول عبر البصمة</span>
         </button>
+        <section class="auth-update" aria-label="تحديث التطبيق">
+          <p class="auth-version">الإصدار الحالي: ${packageInfo.version}</p>
+          <p class="auth-update-status" id="update-status" role="status" aria-live="polite"></p>
+          <button class="auth-update-button" id="update-button" type="button">التحقق من التحديث</button>
+        </section>
       </section>
     `;
 
     const form = document.getElementById("login-form");
     const loginButton = document.getElementById("login-button");
     const biometricButton = document.getElementById("biometric-button");
+    const updateButton = document.getElementById("update-button");
+    const updateStatus = document.getElementById("update-status");
+    let pendingUpdate = false;
+    let checkingUpdate = false;
+
+    updateButton.addEventListener("click", async () => {
+      if (checkingUpdate) return;
+      checkingUpdate = true;
+      updateButton.disabled = true;
+      try {
+        if (!pendingUpdate) {
+          updateStatus.textContent = "جارٍ التحقق من وجود تحديث...";
+          const result = await updateService.checkForUpdate();
+          if (!result.available) {
+            updateStatus.textContent = "أنت تستخدم آخر نسخة";
+            return;
+          }
+          pendingUpdate = true;
+          updateButton.textContent = "تطبيق التحديث";
+          updateStatus.textContent = result.type === "apk"
+            ? "يوجد تحديث جديد يتطلب تحديث APK"
+            : "يوجد تحديث جديد";
+          return;
+        }
+
+        updateStatus.textContent = "جارٍ بدء تطبيق التحديث...";
+        await updateService.applyPendingUpdate();
+      } catch (error) {
+        updateStatus.textContent = error.message || "تعذر التحقق من التحديث.";
+        showToast(updateStatus.textContent, "error");
+      } finally {
+        checkingUpdate = false;
+        if (updateButton.isConnected) updateButton.disabled = false;
+      }
+    });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
