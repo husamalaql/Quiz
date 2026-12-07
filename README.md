@@ -84,43 +84,21 @@ OTA يحدّث HTML وCSS وJavaScript وملفات الواجهة فقط. أي 
 
 مكون Toast مشترك بأربعة أنواع: نجاح، خطأ، معلومة، تحذير. مدة العرض خمس ثوانٍ.
 
-## بناء APK آلياً
+## بناء APK ونشر الإصدار
 
-عند الدفع إلى فرع `main` أو `feature/login-branding-ota` أو تشغيل سير العمل يدوياً من تبويب Actions، ينفذ GitHub Actions بناء الويب، وينشئ مشروع Android، ويولّد أيقونات التطبيق، ويزامن الإضافات، ويضيف إذن البصمة، ثم يبني APK تجريبياً ويرفعه كملف Artifact باسم `quiz-debug-apk` لمدة 14 يوماً. هذا ملف Debug غير موقّع للنشر على المتجر.
+يُشغّل سير العمل `Android Release APK` يدوياً من GitHub Actions، ويمكن اختيار الفرع `feature/login-branding-ota` من قائمة الفروع قبل الضغط على Run workflow. لا يتطلب تشغيل البناء تثبيت Git على جهازك أو إنشاء Tag يدوياً.
 
-لتنفيذ البناء محلياً بعد تجهيز Android SDK:
+يقرأ سير العمل رقم الإصدار من `package.json`، ثم يبني أربعة ملفات APK موقّعة مستقلة لمعالجات `arm64-v8a` و`armeabi-v7a` و`x86` و`x86_64`. لا ينشئ ملف AAB. يستخدم البناء R8 وإزالة الموارد غير المستخدمة لتقليل الحجم، ويتحقق من توقيع ملفات APK قبل نشرها.
 
-```bash
-npm install
-npm run build
-npx cap add android
-npx capacitor-assets generate --android
-npx cap sync android
-npm run android:permission
-cd android && ./gradlew assembleDebug
-```
-
-بناء APK والتحقق من ملفات المشروع لا يثبتان عمل البصمة أو التحديث الهوائي على جهاز حقيقي؛ يلزم تثبيت التطبيق واختبار الوظائف على هاتف Android فعلي.
-## بناء Android ونشر الإصدارات
-
-يعمل سير العمل `Android Release APK` عند دفع وسم إصدار مثل `v0.1.0` إلى GitHub. ينتج أربعة ملفات APK موقّعة مستقلة لمعالجات `arm64-v8a` و`armeabi-v7a` و`x86` و`x86_64`. لا ينشئ السير العمل ملف AAB.
-
-يقلل البناء الحجم عبر R8 وإزالة الموارد غير المستخدمة. أضف الأسرار التالية من Settings > Secrets and variables > Actions قبل تشغيل البناء:
+أضف الأسرار التالية من Settings > Secrets and variables > Actions قبل تشغيل البناء:
 
 - `ANDROID_KEYSTORE_BASE64`: محتوى ملف JKS بعد تحويله إلى Base64.
 - `ANDROID_KEYSTORE_PASSWORD`: كلمة مرور ملف JKS.
 - `ANDROID_KEY_ALIAS`: اسم المفتاح داخل الملف.
 - `ANDROID_KEY_PASSWORD`: كلمة مرور المفتاح.
 
-بعد نجاح البناء، ينشر السير العمل ملفات APK الأربعة في GitHub Releases ويحذف الإصدارات السابقة مع الإبقاء على الأحدث فقط. لا يحذف وسوم Git (Tags) ولا سجلات Actions. لا ترفع ملف JKS أو كلمات المرور إلى المستودع.
+بعد نجاح البناء، ينشر سير العمل ملفات APK الأربعة في GitHub Release باسم الإصدار الموجود في `package.json`، ثم يحذف الإصدارات السابقة مع الإبقاء على الإصدار الحالي. لا يحذف وسوم Git (Tags) ولا سجلات Actions. لا ترفع ملف JKS أو كلمات المرور إلى المستودع.
 
-لتشغيل البناء، ادفع وسم الإصدار إلى GitHub بعد تحديث الفرع:
+لتشغيل البناء: افتح تبويب Actions، واختر `Android Release APK`، ثم اختر الفرع `feature/login-branding-ota` واضغط Run workflow. عند إصدار نسخة جديدة، حدّث رقم `version` في `package.json` أولاً.
 
-```bash
-git checkout feature/login-branding-ota
-git pull origin feature/login-branding-ota
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-استخدم رقماً جديداً في كل إصدار لاحق، مثل `v0.1.1`.
+بناء APK والتحقق من توقيعه لا يثبتان عمل البصمة أو التحديث الهوائي على جهاز حقيقي؛ يلزم تثبيت التطبيق واختبار الوظائف على هاتف Android فعلي.
