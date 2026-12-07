@@ -88,20 +88,19 @@ export function createUpdateService() {
         apkError = error;
       }
 
-      if (apkResult?.available) {
-        pendingUpdate = { type: "apk", update: apkResult };
-        return {
-          available: true,
-          type: "apk",
-          version: apkResult.version,
-          downloaded: apkResult.downloaded
-        };
-      }
-
       let manifest;
       try {
         manifest = await fetchOtaManifest();
       } catch (error) {
+        if (apkResult?.available) {
+          pendingUpdate = { type: "apk", update: apkResult };
+          return {
+            available: true,
+            type: "apk",
+            version: apkResult.version,
+            downloaded: apkResult.downloaded
+          };
+        }
         if (apkError) {
           throw new Error(
             "تعذر التحقق من تحديث APK: " + apkError.message +
@@ -112,16 +111,26 @@ export function createUpdateService() {
       }
 
       const appInfo = await App.getInfo();
-      if (
+      const requiresNewerApp =
         (manifest.minAppVersion &&
           compareVersions(appInfo.version, manifest.minAppVersion) < 0) ||
         (manifest.minAppBuild &&
-          Number(appInfo.build || 0) < Number(manifest.minAppBuild))
-      ) {
-        if (apkError) {
-          throw new Error("تحديث الواجهة يتطلب APK أحدث، وتعذر قراءة Manifest الخاص بتحديث APK: " + apkError.message);
+          Number(appInfo.build || 0) < Number(manifest.minAppBuild));
+
+      if (requiresNewerApp) {
+        if (apkResult?.available) {
+          pendingUpdate = { type: "apk", update: apkResult };
+          return {
+            available: true,
+            type: "apk",
+            version: apkResult.version,
+            downloaded: apkResult.downloaded
+          };
         }
-        throw new Error("يتطلب تحديث الواجهة تثبيت APK أحدث أولاً (الحد الأدنى لرقم البناء: " + (manifest.minAppBuild || manifest.minAppVersion) + ").");
+        throw new Error(
+          "يتطلب تحديث الواجهة تثبيت APK أحدث أولاً (الحد الأدنى لرقم البناء: " +
+          (manifest.minAppBuild || manifest.minAppVersion) + ")."
+        );
       }
 
       let currentBundle;
@@ -135,24 +144,44 @@ export function createUpdateService() {
           getDownloadedBundleIds()
         ]);
       } catch (error) {
+        if (apkResult?.available) {
+          pendingUpdate = { type: "apk", update: apkResult };
+          return {
+            available: true,
+            type: "apk",
+            version: apkResult.version,
+            downloaded: apkResult.downloaded
+          };
+        }
         throw new Error("تعذر فحص حزمة OTA الحالية: " + (error.message || "خطأ من خدمة التحديث."));
       }
 
-      if (currentBundle?.bundleId === manifest.bundleId) {
-        if (apkError) {
-          throw new Error("الواجهة محدثة، لكن تعذر التحقق من تحديث APK: " + apkError.message);
-        }
-        return { available: false };
+      if (currentBundle?.bundleId !== manifest.bundleId) {
+        pendingUpdate = {
+          type: "ota",
+          manifest,
+          alreadyDownloaded:
+            nextBundle?.bundleId === manifest.bundleId ||
+            downloadedBundleIds.includes(manifest.bundleId)
+        };
+        return { available: true, type: "ota", version: manifest.version };
       }
 
-      pendingUpdate = {
-        type: "ota",
-        manifest,
-        alreadyDownloaded:
-          nextBundle?.bundleId === manifest.bundleId ||
-          downloadedBundleIds.includes(manifest.bundleId)
-      };
-      return { available: true, type: "ota", version: manifest.version };
+      if (apkResult?.available) {
+        pendingUpdate = { type: "apk", update: apkResult };
+        return {
+          available: true,
+          type: "apk",
+          version: apkResult.version,
+          downloaded: apkResult.downloaded
+        };
+      }
+
+      if (apkError) {
+        throw new Error("الواجهة محدثة، لكن تعذر التحقق من تحديث APK: " + apkError.message);
+      }
+
+      return { available: false };
     },
 
     async applyPendingUpdate() {
