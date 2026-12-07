@@ -31,6 +31,9 @@ export function createUpdateService() {
           pendingUpdate = { type: "ota", update: otaResult };
           return { available: true, type: "ota", version: otaResult.version };
         }
+        if (otaResult.error && !String(otaResult.error).toLowerCase().includes("no_new_version_available")) {
+          otaError = new Error(otaResult.error);
+        }
       } catch (error) {
         const message = String(error?.message || error);
         if (!message.toLowerCase().includes("no new version available")) {
