@@ -39,7 +39,7 @@ export class SQLiteTeacherRepository {
         address TEXT NULL,
         password_hash TEXT NOT NULL,
         password_salt TEXT NOT NULL,
-        password_type TEXT NOT NULL DEFAULT 'numeric-4',
+        password_type TEXT NOT NULL DEFAULT 'text',
         created_at TEXT NOT NULL
       );
     `);
@@ -48,7 +48,7 @@ export class SQLiteTeacherRepository {
     const hasPasswordType = (columns.values || []).some((column) => column.name === "password_type");
     if (!hasPasswordType) {
       await this.database.execute(
-        "ALTER TABLE teachers ADD COLUMN password_type TEXT NOT NULL DEFAULT 'numeric-4'"
+        "ALTER TABLE teachers ADD COLUMN password_type TEXT NOT NULL DEFAULT 'text'"
       );
     }
     await this.database.execute("CREATE INDEX IF NOT EXISTS idx_teachers_name ON teachers(name)");
@@ -74,7 +74,7 @@ export class SQLiteTeacherRepository {
       address: row.address,
       passwordHash: row.password_hash,
       passwordSalt: row.password_salt,
-      passwordType: row.password_type || "numeric-4"
+      passwordType: row.password_type || "text"
     };
   }
 
