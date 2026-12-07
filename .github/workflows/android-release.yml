@@ -23,40 +23,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
-      GH_TOKEN: \${{ github.token }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          ref: \${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Resolve release version
         id: version
         shell: bash
         run: |
-          if [[ "\${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            TAG="\${{ inputs.tag }}"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="${{ inputs.tag }}"
           else
-            TAG="\${GITHUB_REF_NAME}"
+            TAG="${GITHUB_REF_NAME}"
           fi
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
             echo "وسم الإصدار يجب أن يكون مثل v1.0.0" >&2
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=\${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "version_code=\${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
 
       - name: Validate signing secrets
         shell: bash
         run: |
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "\${!name}" ]]; then
+            if [[ -z "${!name}" ]]; then
               echo "GitHub Actions secret $name is missing." >&2
               exit 1
             fi
@@ -102,8 +102,8 @@ jobs:
 
       - name: Configure release signing and ABI outputs
         env:
-          APP_VERSION: \${{ steps.version.outputs.version }}
-          ANDROID_VERSION_CODE: \${{ steps.version.outputs.version_code }}
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: |
           mkdir -p android/app
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/quiz-release.jks
@@ -137,8 +137,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: \${{ steps.version.outputs.tag }}
-          name: Quiz \${{ steps.version.outputs.tag }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Quiz ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           overwrite_files: true
           files: |
@@ -149,12 +149,12 @@ jobs:
             android/app/build/outputs/apk/release/app-x86_64-release.apk
           fail_on_unmatched_files: true
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Keep only the newest GitHub Release
         shell: bash
         env:
-          CURRENT_TAG: \${{ steps.version.outputs.tag }}
+          CURRENT_TAG: ${{ steps.version.outputs.tag }}
         run: |
           gh release list --limit 1000 --json tagName --jq '.[].tagName' |
           while IFS= read -r OLD_TAG; do
