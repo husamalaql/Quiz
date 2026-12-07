@@ -1,4 +1,5 @@
 const TYPES = ["danger", "info", "success", "warning"];
+let activeClose = null;
 
 /* ينشئ نافذة موحدة قابلة للتمدد ويعيد الإجراء الذي اختاره المستخدم. */
 export function showDialog(options) {
@@ -49,8 +50,10 @@ export function showDialog(options) {
     settled = true;
     root.replaceChildren();
     root.hidden = true;
+    if (activeClose === close) activeClose = null;
     resolveResult(value);
   };
+  activeClose = close;
 
   for (const action of options.actions || [{ label: "إغلاق", value: "close" }]) {
     const button = document.createElement("button");
@@ -88,6 +91,10 @@ export function updateDialogProgress(percent, text = "") {
 
 /* يخفي النافذة الحالية دون التأثير على مهمة التنزيل النشطة. */
 export function closeDialog() {
+  if (activeClose) {
+    activeClose("close");
+    return;
+  }
   const root = document.getElementById("dialog-root");
   if (root) {
     root.replaceChildren();
