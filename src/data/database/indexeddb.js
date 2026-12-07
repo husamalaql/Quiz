@@ -32,7 +32,7 @@ export class IndexedDbTeacherRepository {
 
   async findByName(name) {
     const teacher = await this.#request("readonly", (store) => store.index("name").get(name));
-    if (teacher && !teacher.passwordType) teacher.passwordType = "numeric-4";
+    if (teacher && !teacher.passwordType) teacher.passwordType = "text";
     return teacher;
   }
 
