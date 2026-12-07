@@ -1,19 +1,104 @@
 import { showToast } from "./components/toast/toast.js";
+import { showCustomDialog } from "./components/dialog/custom-dialog.js";
 import packageInfo from "../package.json";
 import { AuthService } from "./domain/auth/auth-service.js";
-import {
-  isBiometricAvailable,
-  authenticateWithBiometrics
-} from "./platform/biometric.js";
+import { isBiometricAvailable, authenticateWithBiometrics } from "./platform/biometric.js";
 
 const BIOMETRIC_USERNAME_KEY = "quiz.biometric.username";
+const PASSWORD_TYPES = ["text", "numeric-4", "numeric-6"];
 
-/* يدير الانتقال بين شاشة الدخول ولوحة التحكم ويربط الواجهة بخدمات المصادقة. */
+/* يدير تسجيل الدخول ولوحة التحكم والإعدادات ويربطها بخدمات المصادقة والتحديث. */
 export function startApplication(teacherRepository, updateService) {
   const authService = new AuthService(teacherRepository);
   const app = document.getElementById("app");
+  let currentTeacher = null;
+  let pendingUpdate = false;
+  let checkingUpdate = false;
 
   renderLogin();
+
+  /* ينشئ حقل كلمة المرور النصي أو واجهة المؤشرات الرقمية. */
+  function createPasswordControl(container, type, id, placeholder) {
+    container.replaceChildren();
+    const numeric = type === "numeric-4" || type === "numeric-6";
+    const length = type === "numeric-6" ? 6 : 4;
+    if (!numeric) {
+      const input = document.createElement("input");
+      input.className = "auth-field";
+      input.id = id;
+      input.type = "password";
+      input.placeholder = placeholder;
+      input.setAttribute("aria-label", placeholder);
+      input.autocomplete = "new-password";
+      input.required = true;
+      container.append(input);
+      return {
+        input, root: input, getValue: () => input.value, focus: () => input.focus(),
+        setInvalid: () => input.setAttribute("aria-invalid", "true"),
+        clearInvalid: () => input.removeAttribute("aria-invalid")
+      };
+    }
+
+    const root = document.createElement("div");
+    root.className = "pin-entry";
+    const dots = document.createElement("div");
+    dots.className = "pin-dots";
+    dots.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < length; i += 1) {
+      const dot = document.createElement("span");
+      dot.className = "pin-dot";
+      dots.append(dot);
+    }
+    const input = document.createElement("input");
+    input.className = "pin-input";
+    input.id = id;
+    input.type = "text";
+    input.inputMode = "numeric";
+    input.pattern = "[0-9]*";
+    input.maxLength = length;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", placeholder);
+    input.required = true;
+    const updateDots = () => [...dots.children].forEach((dot, i) =>
+      dot.classList.toggle("is-filled", i < input.value.length));
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/[^0-9]/g, "").slice(0, length);
+      updateDots();
+    });
+    input.addEventListener("focus", () => root.classList.add("is-focused"));
+    input.addEventListener("blur", () => root.classList.remove("is-focused"));
+    root.append(dots, input);
+    container.append(root);
+    return {
+      input, root, getValue: () => input.value, focus: () => input.focus(),
+      setInvalid: () => input.setAttribute("aria-invalid", "true"),
+      clearInvalid: () => input.removeAttribute("aria-invalid")
+    };
+  }
+
+  /* يطبق اهتزاز الحقول والهاتف وألوان الخطأ المستخدمة في شاشة الدخول. */
+  function showCredentialError(controls, button, message) {
+    controls.forEach((control) => {
+      control.setInvalid();
+      control.root.classList.remove("login-error-shake");
+      void control.root.offsetWidth;
+      control.root.classList.add("login-error-shake");
+    });
+    if (button) {
+      button.classList.remove("login-error-shake", "login-error-flash");
+      void button.offsetWidth;
+      button.classList.add("login-error-shake", "login-error-flash");
+      window.setTimeout(() => button.classList.remove("login-error-flash", "login-error-shake"), 1000);
+    }
+    window.setTimeout(() => controls.forEach((control) =>
+      control.root.classList.remove("login-error-shake")), 550);
+    try {
+      if (typeof navigator.vibrate === "function") navigator.vibrate([120, 70, 120]);
+    } catch (error) {
+      console.warn("Device vibration is unavailable:", error);
+    }
+    showToast(message, "error", { shake: true });
+  }
 
   function renderLogin() {
     app.className = "auth-page";
@@ -21,173 +106,84 @@ export function startApplication(teacherRepository, updateService) {
       <section class="auth-card" aria-label="تسجيل الدخول">
         <div class="auth-heading">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
-            <path d="m10 17 5-5-5-5"/>
-            <path d="M15 12H3"/>
-          </svg>
-          <h1>تسجيل الدخول</h1>
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>
+          </svg><h1>تسجيل الدخول</h1>
         </div>
         <form id="login-form" class="auth-form" autocomplete="on">
-          <input
-            class="auth-field"
-            id="username"
-            name="username"
-            type="text"
-            placeholder="اسم المستخدم"
-            aria-label="اسم المستخدم"
-            autocomplete="username"
-            required
-          />
-          <input
-            class="auth-field"
-            id="password"
-            name="password"
-            type="password"
-            placeholder="كلمة المرور"
-            aria-label="كلمة المرور"
-            autocomplete="current-password"
-            required
-          />
+          <input class="auth-field" id="username" name="username" type="text" placeholder="اسم المستخدم"
+            aria-label="اسم المستخدم" autocomplete="username" required />
+          <div id="password-control"></div>
           <button class="auth-submit" id="login-button" type="submit">دخول</button>
         </form>
         <button class="auth-biometric" id="biometric-button" type="button">
           <!-- تعرض أيقونة البصمة نفسها المستخدمة في مشروع Stock. -->
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 11a2 2 0 0 0-2 2c0 2.2-.4 4.3-1.2 6.3M14 13c0 3.1-.6 5.7-1.7 8M8 13a4 4 0 0 1 8 0c0 1.2-.1 2.3-.3 3.3M5.5 13a6.5 6.5 0 0 1 13 0M3 13a9 9 0 0 1 18 0M5.2 17.2c.3 1.2.7 2.3 1.2 3.3"/>
-          </svg>
-          <span>الدخول عبر البصمة</span>
+          </svg><span>الدخول عبر البصمة</span>
         </button>
-      </section>
-      <section class="auth-update" aria-label="تحديث التطبيق">
-        <button class="auth-update-button" id="update-button" data-state="checking" type="button">البحث عن تحديث</button>
-        <p class="auth-version">الإصدار: ${packageInfo.version}</p>
-      </section>
-    `;
+      </section>`;
 
     const form = document.getElementById("login-form");
     const usernameInput = document.getElementById("username");
-    const passwordInput = document.getElementById("password");
+    const passwordContainer = document.getElementById("password-control");
     const loginButton = document.getElementById("login-button");
     const biometricButton = document.getElementById("biometric-button");
-    const updateButton = document.getElementById("update-button");
-    biometricButton.hidden = true;
-    isBiometricAvailable()
-      .then((available) => {
-        if (biometricButton.isConnected) biometricButton.hidden = !available;
-      })
-      .catch(() => {
-        if (biometricButton.isConnected) biometricButton.hidden = true;
-      });
-    let loginErrorActive = false;
-    let pendingUpdate = false;
-    let checkingUpdate = false;
+    let passwordType = "numeric-4";
+    let passwordControl = createPasswordControl(passwordContainer, passwordType, "password", "كلمة المرور");
+    let errorActive = false;
 
-    // يمسح حالة الخطأ عند بدء إدخال بيانات جديدة.
-    const clearLoginError = () => {
-      loginErrorActive = false;
+    biometricButton.hidden = true;
+    isBiometricAvailable().then((available) => {
+      if (biometricButton.isConnected) biometricButton.hidden = !available;
+    }).catch(() => {
+      if (biometricButton.isConnected) biometricButton.hidden = true;
+    });
+
+    const clearError = () => {
+      errorActive = false;
       usernameInput.removeAttribute("aria-invalid");
-      passwordInput.removeAttribute("aria-invalid");
+      passwordControl.clearInvalid();
       usernameInput.classList.remove("login-error-shake");
-      passwordInput.classList.remove("login-error-shake");
+      passwordControl.root.classList.remove("login-error-shake");
       loginButton.classList.remove("login-error-shake", "login-error-flash");
     };
-
-    // يهز الهاتف وحقول الدخول والزر عند رفض بيانات المصادقة.
     const showLoginError = () => {
-      loginErrorActive = true;
-      usernameInput.setAttribute("aria-invalid", "true");
-      passwordInput.setAttribute("aria-invalid", "true");
-
-      [usernameInput, passwordInput, loginButton].forEach((element) => {
-        element.classList.remove("login-error-shake");
-        void element.offsetWidth;
-        element.classList.add("login-error-shake");
-      });
-
-      loginButton.classList.add("login-error-flash");
-      window.setTimeout(() => {
-        loginButton.classList.remove("login-error-flash");
-      }, 1000);
-      window.setTimeout(() => {
-        usernameInput.classList.remove("login-error-shake");
-        passwordInput.classList.remove("login-error-shake");
-        loginButton.classList.remove("login-error-shake");
-      }, 550);
-
-      try {
-        if (typeof navigator.vibrate === "function") {
-          navigator.vibrate([120, 70, 120]);
-        }
-      } catch (error) {
-        console.warn("Device vibration is unavailable:", error);
-      }
-
-      showToast("اسم المستخدم أو كلمة المرور غير صحيحة.", "error", { shake: true });
+      errorActive = true;
+      showCredentialError([
+        { root: usernameInput, setInvalid: () => usernameInput.setAttribute("aria-invalid", "true") },
+        passwordControl
+      ], loginButton, "اسم المستخدم أو كلمة المرور غير صحيحة.");
     };
-
-    // يعيد تهيئة حقلي الدخول بالكامل عند محاولة تصحيح بيانات غير صحيحة.
-    [usernameInput, passwordInput].forEach((input) => {
-      input.addEventListener("focus", () => {
-        if (!loginErrorActive) return;
-        usernameInput.value = "";
-        passwordInput.value = "";
-        clearLoginError();
-      });
-      input.addEventListener("input", () => {
-        if (loginErrorActive) clearLoginError();
-      });
-    });
-
-    // يحدّث نص زر التحديث وحالته لتتغير ألوان إطاره وفق النتيجة الحالية.
-    const setUpdateState = (label, state) => {
-      updateButton.textContent = label;
-      updateButton.dataset.state = state;
+    const syncPasswordType = async () => {
+      const username = usernameInput.value.trim();
+      if (!username) return;
+      const nextType = await authService.getPasswordType(username);
+      if (!PASSWORD_TYPES.includes(nextType) || nextType === passwordType || passwordControl.getValue()) return;
+      passwordType = nextType;
+      passwordControl = createPasswordControl(passwordContainer, passwordType, "password", "كلمة المرور");
     };
-
-    updateButton.addEventListener("click", async () => {
-      if (checkingUpdate) return;
-      checkingUpdate = true;
-      updateButton.disabled = true;
-      try {
-        if (!pendingUpdate) {
-          setUpdateState("البحث عن تحديث", "checking");
-          const result = await updateService.checkForUpdate();
-          if (!result.available) {
-            setUpdateState("هذا آخر تحديث", "current");
-            return;
-          }
-          pendingUpdate = true;
-          setUpdateState("هناك تحديث جديد", "available");
-          return;
-        }
-
-        setUpdateState("تطبيق التحديث", "applying");
-        updateButton.disabled = true;
-        await updateService.applyPendingUpdate();
-      } catch {
-        pendingUpdate = false;
-        setUpdateState("البحث عن تحديث", "checking");
-        showToast("تعذر إكمال التحديث.", "error");
-      } finally {
-        checkingUpdate = false;
-        if (updateButton.isConnected) updateButton.disabled = false;
-      }
-    });
+    usernameInput.addEventListener("blur", () => syncPasswordType().catch(() => {}));
+    usernameInput.addEventListener("input", () => { if (errorActive) clearError(); });
+    passwordContainer.addEventListener("input", () => { if (errorActive) clearError(); });
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const username = usernameInput.value;
-      const password = passwordInput.value;
-
       loginButton.disabled = true;
       try {
-        const teacher = await authService.login(username, password);
+        await syncPasswordType();
+        const password = passwordControl.getValue();
+        const length = passwordType === "numeric-6" ? 6 : 4;
+        if (!password || (passwordType !== "text" && password.length !== length)) {
+          showLoginError();
+          return;
+        }
+        const teacher = await authService.login(usernameInput.value, password);
         if (!teacher) {
           showLoginError();
           return;
         }
-
-        localStorage.setItem(BIOMETRIC_USERNAME_KEY, username.trim());
+        currentTeacher = teacher;
+        localStorage.setItem(BIOMETRIC_USERNAME_KEY, usernameInput.value.trim());
         showToast("تم تسجيل الدخول بنجاح.", "success");
         renderDashboard();
       } catch {
@@ -201,25 +197,56 @@ export function startApplication(teacherRepository, updateService) {
       biometricButton.disabled = true;
       try {
         const username = localStorage.getItem(BIOMETRIC_USERNAME_KEY);
-        if (!username) {
-          throw new Error("سجل الدخول بكلمة المرور أولاً لاستخدام الدخول بالبصمة.");
-        }
-
+        if (!username) throw new Error("سجل الدخول بكلمة المرور أولاً لاستخدام الدخول بالبصمة.");
         await authenticateWithBiometrics();
         const teacher = await authService.loginWithBiometrics(username);
-
         if (!teacher) {
           localStorage.removeItem(BIOMETRIC_USERNAME_KEY);
           showToast("تعذر العثور على الحساب المرتبط بالبصمة. استخدم كلمة المرور.", "error");
           return;
         }
-
+        currentTeacher = teacher;
         showToast("تم تسجيل الدخول بنجاح.", "success");
         renderDashboard();
       } catch (error) {
         showToast(error.message || "تعذر التحقق من البصمة.", "warning");
       } finally {
         if (biometricButton.isConnected) biometricButton.disabled = false;
+      }
+    });
+  }
+
+  /* ينفذ فحص التحديث أو تطبيقه مع الحفاظ على حالته أثناء التنقل. */
+  function attachUpdateAction(button) {
+    const setState = (label, state) => {
+      button.textContent = label;
+      button.dataset.state = state;
+    };
+    button.addEventListener("click", async () => {
+      if (checkingUpdate) return;
+      checkingUpdate = true;
+      button.disabled = true;
+      try {
+        if (!pendingUpdate) {
+          setState("جارٍ التحقق من وجود تحديث", "checking");
+          const result = await updateService.checkForUpdate();
+          if (!result.available) {
+            setState("هذا آخر تحديث", "current");
+            return;
+          }
+          pendingUpdate = true;
+          setState("يوجد تحديث جديد", "available");
+          return;
+        }
+        setState("جارٍ تطبيق التحديث", "applying");
+        await updateService.applyPendingUpdate();
+      } catch (error) {
+        pendingUpdate = false;
+        setState("التحقق من التحديث", "checking");
+        showToast(error.message || "تعذر إكمال التحديث.", "error");
+      } finally {
+        checkingUpdate = false;
+        if (button.isConnected) button.disabled = false;
       }
     });
   }
@@ -235,22 +262,132 @@ export function startApplication(teacherRepository, updateService) {
           </svg>
         </button>
         <button class="dashboard-toolbar-button dashboard-logout-button" id="logout-button" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج">
-          <!-- أيقونة Log Out من Lucide، مرخصة برخصة ISC. -->
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-            <path d="m16 17 5-5-5-5"/>
-            <path d="M21 12H9"/>
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
           </svg>
         </button>
-      </header>
-    `;
-
-    document.getElementById("settings-button").addEventListener("click", () => {
-      showToast("قسم الإعدادات غير متاح حالياً.", "info");
-    });
-
+      </header>`;
+    document.getElementById("settings-button").addEventListener("click", renderSettings);
     document.getElementById("logout-button").addEventListener("click", () => {
+      currentTeacher = null;
       renderLogin();
+    });
+  }
+
+  /* تعرض صفحة الإعدادات وتضع زر التحديث بعد زر تعديل كلمة المرور. */
+  async function renderSettings() {
+    app.className = "settings-page";
+    app.innerHTML = `
+      <header class="settings-toolbar">
+        <button class="dashboard-toolbar-button" id="settings-back" type="button" aria-label="العودة">‹</button>
+        <h1>الإعدادات</h1><span></span>
+      </header>
+      <main class="settings-content">
+        <button class="settings-action-button" id="change-password-button" type="button">تعديل كلمة المرور</button>
+        <section class="auth-update settings-update" aria-label="تحديث التطبيق">
+          <button class="auth-update-button" id="update-button" data-state="checking" type="button">التحقق من التحديث</button>
+          <p class="auth-version">الإصدار: ${packageInfo.version}</p>
+        </section>
+      </main>`;
+    document.getElementById("settings-back").addEventListener("click", renderDashboard);
+    document.getElementById("change-password-button").addEventListener("click", beginPasswordChange);
+    attachUpdateAction(document.getElementById("update-button"));
+    try {
+      const version = await updateService.getCurrentVersion();
+      const label = app.querySelector(".auth-version");
+      if (label?.isConnected) label.textContent = "الإصدار: " + version;
+    } catch {
+      // يبقى رقم الإصدار المضمن في الحزمة عند تعذر قراءة معلومات Android.
+    }
+  }
+
+  /* يطلب نوع كلمة المرور ثم يعرض حقلي الإنشاء والتأكيد بالنمط المختار. */
+  async function beginPasswordChange() {
+    const choiceBody = document.createElement("div");
+    choiceBody.className = "password-type-options";
+    let selectedType = currentTeacher?.passwordType || "numeric-4";
+    [["text", "كلمة مرور نصية"], ["numeric-4", "4 أرقام"], ["numeric-6", "6 أرقام"]].forEach(([value, label]) => {
+      const item = document.createElement("label");
+      item.className = "password-type-option";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "password-type";
+      radio.value = value;
+      radio.checked = value === selectedType;
+      radio.addEventListener("change", () => { selectedType = value; });
+      const text = document.createElement("span");
+      text.textContent = label;
+      item.append(radio, text);
+      choiceBody.append(item);
+    });
+    const choice = await showCustomDialog({
+      title: "نوع كلمة المرور",
+      message: "اختر نوع كلمة المرور الذي سيُستخدم في تسجيل الدخول.",
+      body: choiceBody,
+      type: "info",
+      actions: [
+        { label: "متابعة", value: "continue", onClick: () => !!selectedType },
+        { label: "إلغاء", value: "cancel" }
+      ]
+    });
+    if (choice !== "continue") return;
+
+    const body = document.createElement("div");
+    body.className = "password-change-form";
+    const firstLabel = document.createElement("label");
+    firstLabel.className = "password-field-label";
+    firstLabel.textContent = "كلمة المرور الجديدة";
+    const firstContainer = document.createElement("div");
+    const secondLabel = document.createElement("label");
+    secondLabel.className = "password-field-label";
+    secondLabel.textContent = "إعادة كلمة المرور الجديدة";
+    const secondContainer = document.createElement("div");
+    body.append(firstLabel, firstContainer, secondLabel, secondContainer);
+
+    const first = createPasswordControl(firstContainer, selectedType, "new-password", "كلمة المرور الجديدة");
+    const second = createPasswordControl(secondContainer, selectedType, "confirm-password", "إعادة كلمة المرور الجديدة");
+    if (selectedType !== "text") {
+      const requiredLength = selectedType === "numeric-6" ? 6 : 4;
+      first.input.addEventListener("input", () => {
+        if (first.getValue().length === requiredLength) second.focus();
+      });
+    }
+
+    await showCustomDialog({
+      title: "تعديل كلمة المرور",
+      message: "أدخل كلمة المرور الجديدة ثم أعد إدخالها للتأكيد.",
+      body,
+      type: "info",
+      actions: [
+        {
+          label: "حفظ", value: "save", type: "success",
+          onClick: async () => {
+            const password = first.getValue();
+            const confirmation = second.getValue();
+            const requiredLength = selectedType === "numeric-6" ? 6 : 4;
+            const incomplete = !password || !confirmation ||
+              (selectedType !== "text" && (password.length !== requiredLength || confirmation.length !== requiredLength));
+            if (incomplete) {
+              showCredentialError([first, second], null, "أكمل حقلي كلمة المرور أولاً.");
+              return false;
+            }
+            if (password !== confirmation) {
+              showCredentialError([first, second], null, "كلمتا المرور غير متطابقتين.");
+              return false;
+            }
+            try {
+              await authService.changePassword(currentTeacher.id, password, selectedType);
+              currentTeacher.passwordType = selectedType;
+              showToast("تم تغيير كلمة المرور بنجاح.", "success");
+              return true;
+            } catch (error) {
+              showToast(error.message || "تعذر حفظ كلمة المرور.", "error");
+              return false;
+            }
+          }
+        },
+        { label: "إلغاء", value: "cancel" }
+      ]
     });
   }
 }
