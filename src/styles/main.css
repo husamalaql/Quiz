@@ -38,25 +38,36 @@ button { cursor: pointer; }
 .toast-icon { flex: 0 0 auto; width: 20px; height: 20px; }
 .toast-message { min-width: 0; overflow-wrap: anywhere; line-height: 1.55; }
 #dialog-root[hidden] { display: none; }
-.dialog-overlay { position: fixed; z-index: 1100; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(15 23 42 / 28%); backdrop-filter: blur(3px); }
-.message-dialog { display: flex; flex-direction: column; width: min(100%, 440px); max-height: min(78vh, 620px); overflow: hidden; color: #172033; background: rgb(255 255 255 / 96%); border: 1px solid rgb(255 255 255 / 72%); border-radius: 18px 18px 0 0; box-shadow: 0 22px 70px rgb(15 23 42 / 24%); animation: dialog-enter 180ms ease-out; }
-.message-dialog-title { flex: 0 0 auto; margin: 0; padding: 20px 20px 10px; color: #172033; font-size: 18px; font-weight: 700; }
-.message-dialog-content, .message-dialog-details { overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.7; }
-.message-dialog-content { padding: 4px 20px 12px; font-size: 15px; }
-.message-dialog-details { padding: 0 20px 16px; color: #657188; font-size: 13px; }
-.message-dialog-progress { display: grid; gap: 9px; padding: 0 20px 18px; }
-.message-dialog-progress-track { height: 9px; overflow: hidden; background: #e8edf5; border-radius: 0; }
-.message-dialog-progress-bar { width: 0; height: 100%; background: #2563eb; transition: width 120ms linear; }
-.message-dialog-progress-text { color: #526078; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; direction: ltr; }
-.message-dialog-actions { display: flex; flex: 0 0 auto; gap: 8px; padding: 12px 16px 0; border-top: 1px solid #e8edf5; }
-.message-dialog-button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 10px 12px; color: #fff; background: #2563eb; border: 0; border-radius: 0; font-size: 14px; font-weight: 700; }
-.message-dialog-button:first-child { border-bottom-right-radius: 12px; }
-.message-dialog-button:last-child { border-bottom-left-radius: 12px; }
-.message-dialog-button[data-type="danger"] { background: #dc2626; }
-.message-dialog-button[data-type="info"] { background: #2563eb; }
-.message-dialog-button[data-type="success"] { background: #15803d; }
-.message-dialog-button[data-type="warning"] { background: #d97706; }
-.message-dialog-button:focus-visible { outline: 3px solid #172033; outline-offset: 2px; }
+.stock-message-dialog {
+ position: fixed; inset: 0; width: min(calc(100% - 36px),390px); max-width: 390px;
+ max-height: calc(100dvh - 36px); margin: auto; padding: 0; border: 0;
+ border-radius: 0; color: #17243a; background: transparent; box-shadow: none; overflow: visible;
+}
+.stock-message-dialog::backdrop { background: rgba(8,18,34,.48); backdrop-filter: blur(5px); }
+.stock-message-panel { padding: 25px 22px 0; text-align: center; direction: rtl; }
+.stock-message-content { padding: 18px 16px 14px; border: 1px solid #dce4ee; border-radius: 14px 14px 0 0; background: #fff; overflow: hidden; }
+.stock-message-icon { display: grid; place-items: center; width: 58px; height: 58px; margin: 0 auto 11px; border-radius: 19px; background: #fff3d9; color: #b77912; font-size: 32px; font-weight: 800; line-height: 1; }
+.stock-message-title { margin: 0 0 11px; color: #1d2b42; font-size: 20px; font-weight: 800; }
+.stock-message-text { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: #4c5c72; font-size: 14px; font-weight: 600; line-height: 1.85; text-align: center; overflow-wrap: anywhere; white-space: pre-line; }
+.stock-message-details { margin: 12px 0 0; color: #738096; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-line; }
+.stock-message-progress { display: grid; gap: 9px; margin-top: 16px; }
+.stock-message-progress-track { height: 9px; overflow: hidden; background: #e8edf5; border-radius: 9px; }
+.stock-message-progress-bar { width: 0; height: 100%; background: #3568b8; border-radius: inherit; transition: width 120ms linear; }
+.stock-message-progress-text { color: #526078; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; direction: ltr; }
+.stock-message-actions { display: flex; direction: rtl; gap: 0; margin: 4px 0 0; }
+.stock-message-actions button { flex: 1; min-width: 0; min-height: 51px; margin: 0; padding: 12px; border: 0; border-radius: 0; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; transition: filter .15s, transform .15s; }
+.stock-message-primary { margin-left: 2px !important; border-radius: 0 0 14px 0 !important; color: #fff; background: #176b43; }
+.stock-message-secondary { margin-right: 2px !important; border-radius: 0 0 0 14px !important; color: #536176; background: #edf1f6; }
+.stock-message-primary[data-type="danger"] { background: #bd3549; }
+.stock-message-primary[data-type="success"] { background: #16834f; }
+.stock-message-primary[data-type="info"] { background: #3568b8; }
+.stock-message-primary[data-type="warning"] { background: #b77912; }
+.stock-message-dialog[data-type="danger"] .stock-message-icon { background: #ffeaed; color: #c2384d; }
+.stock-message-dialog[data-type="success"] .stock-message-icon { background: #e7f8ef; color: #16834f; }
+.stock-message-dialog[data-type="info"] .stock-message-icon { background: #eaf2ff; color: #3568b8; }
+.stock-message-actions button:active { filter: brightness(.94); transform: scale(.98); }
+.stock-message-actions button:focus-visible { outline: 3px solid #172033; outline-offset: 2px; }
+@media (max-width: 380px) { .stock-message-panel { padding: 22px 16px 0; } .stock-message-content { padding: 16px 13px 13px; } .stock-message-text { font-size: 13px; } }
 @keyframes toast-enter { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes dialog-enter { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (max-width: 420px) { .auth-card { padding: 22px 18px; } .toast-root { inset-inline: 10px; } .dialog-overlay { padding: 14px; } .message-dialog { max-height: 82vh; } }
