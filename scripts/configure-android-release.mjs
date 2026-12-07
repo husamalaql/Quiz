@@ -19,38 +19,39 @@ gradle = gradle
   .replace(/versionCode\s+\d+/, "versionCode " + versionCode)
   .replace(/versionName\s+"[^"]+"/, 'versionName "' + appVersion + '"');
 
-const releaseConfig = "
-
-// إعداد توقيع الإصدار وتقسيم ملفات APK حسب معمارية المعالج.
-android {
-    signingConfigs {
-        release {
-            storeFile file(\\"quiz-release.jks\\")
-            storePassword System.getenv(\\"ANDROID_KEYSTORE_PASSWORD\\")
-            keyAlias System.getenv(\\"ANDROID_KEY_ALIAS\\")
-            keyPassword System.getenv(\\"ANDROID_KEY_PASSWORD\\")
-        }
-    }
-
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile(\\"proguard-android-optimize.txt\\"), \\"proguard-rules.pro\\"
-        }
-    }
-
-    splits {
-        abi {
-            enable true
-            reset()
-            include \\"arm64-v8a\\", \\"armeabi-v7a\\", \\"x86\\", \\"x86_64\\"
-            universalApk false
-        }
-    }
-}
-";
+const releaseConfig = [
+  "",
+  "// إعداد توقيع الإصدار وتقسيم ملفات APK حسب معمارية المعالج.",
+  "android {",
+  "    signingConfigs {",
+  "        release {",
+  '            storeFile file("quiz-release.jks")',
+  '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")',
+  '            keyAlias System.getenv("ANDROID_KEY_ALIAS")',
+  '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")',
+  "        }",
+  "    }",
+  "",
+  "    buildTypes {",
+  "        release {",
+  "            signingConfig signingConfigs.release",
+  "            minifyEnabled true",
+  "            shrinkResources true",
+  '            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"',
+  "        }",
+  "    }",
+  "",
+  "    splits {",
+  "        abi {",
+  "            enable true",
+  "            reset()",
+  '            include "arm64-v8a", "armeabi-v7a", "x86", "x86_64"',
+  "            universalApk false",
+  "        }",
+  "    }",
+  "}",
+  ""
+].join("\n");
 
 if (gradle.includes("signingConfigs") || gradle.includes("splits {")) {
   throw new Error("إعدادات التوقيع أو تقسيم ABI موجودة مسبقاً؛ أوقف البناء لتجنب تكرار الإعدادات.");
