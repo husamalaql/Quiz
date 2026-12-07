@@ -125,7 +125,7 @@ async function prepareListeners() {
   if (listenersReady) return;
   await CapacitorDownloader.addListener("downloadProgress", (event) => {
     if (event.id !== activeId && event.id !== downloadRequestId) return;
-    const percent = Number(event.progress || 0) * 100;
+    const percent = Number(event.progress || 0);
     if (progressVisible) updateDialogProgress(percent);
   });
   await CapacitorDownloader.addListener("downloadCompleted", handleCompleted);
