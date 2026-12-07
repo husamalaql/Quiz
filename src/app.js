@@ -51,14 +51,9 @@ export function startApplication(teacherRepository, updateService) {
           <button class="auth-submit" id="login-button" type="submit">دخول</button>
         </form>
         <button class="auth-biometric" id="biometric-button" type="button">
-          <!-- تعرض الأيقونة بصمة داخل إطار دائري مشابه لمؤشر البصمة في Android. -->
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="24" cy="24" r="21"/>
-            <path d="M10 24a14 14 0 0 1 28 0v3"/>
-            <path d="M14 24a10 10 0 0 1 20 0v5"/>
-            <path d="M18 24a6 6 0 0 1 12 0v8c0 3-.8 5.8-2.2 8"/>
-            <path d="M22 24a2 2 0 0 1 4 0v9c0 2.1-.4 4.1-1.2 6"/>
-            <path d="M16 34c-.4 2-1.1 3.8-2.2 5.4M32 34c-.5 1.7-1.2 3.3-2.2 4.7"/>
+          <!-- تعرض أيقونة البصمة نفسها المستخدمة في مشروع Stock. -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 11a2 2 0 0 0-2 2c0 2.2-.4 4.3-1.2 6.3M14 13c0 3.1-.6 5.7-1.7 8M8 13a4 4 0 0 1 8 0c0 1.2-.1 2.3-.3 3.3M5.5 13a6.5 6.5 0 0 1 13 0M3 13a9 9 0 0 1 18 0M5.2 17.2c.3 1.2.7 2.3 1.2 3.3"/>
           </svg>
           <span>الدخول عبر البصمة</span>
         </button>
