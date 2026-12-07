@@ -142,6 +142,7 @@ jobs:
             appId: metadata.appId,
             version: metadata.version,
             versionCode: metadata.versionCode,
+            sourceCommit: metadata.sourceCommit,
             releaseNotes: metadata.releaseNotes,
             assets
           };
