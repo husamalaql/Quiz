@@ -27,9 +27,11 @@ jobs:
       - name: Resolve release version
         id: version
         shell: bash
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            TAG="${{ inputs.version }}"
+            TAG="$VERSION_INPUT"
           else
             TAG="${GITHUB_REF_NAME}"
           fi
