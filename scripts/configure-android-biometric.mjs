@@ -1,8 +1,13 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 
 /* يربط إضافة البصمة الأصلية بتطبيق Capacitor ويضيف مكتبة AndroidX المطلوبة. */
 const activityPath = "android/app/src/main/java/com/husam/quiz/MainActivity.java";
 const gradlePath = "android/app/build.gradle";
+const pluginSource = "native/android/QuizBiometricPlugin.java";
+const pluginTarget = "android/app/src/main/java/com/husam/quiz/QuizBiometricPlugin.java";
+
+await mkdir("android/app/src/main/java/com/husam/quiz", { recursive: true });
+await copyFile(pluginSource, pluginTarget);
 
 let activity = await readFile(activityPath, "utf8");
 if (!activity.includes("registerPlugin(QuizBiometricPlugin.class);")) {
