@@ -1,8 +1,8 @@
 {
-  "version": "0.1.2.16",
-  "bundleId": "quiz-web-0.1.2.16-850177b",
+  "version": "0.1.2.17",
+  "bundleId": "quiz-web-0.1.2.17-bf3817a",
   "minAppVersion": "0.1.2",
   "minAppBuild": 71,
-  "url": "https://github.com/husamalaql/Quiz/releases/download/ota-latest/quiz-web-0.1.2.16.zip",
-  "checksum": "65bd25c0c2aac50f3f38fac622df0f684d0c8a8629d81eea0a5fc5450821292d"
+  "url": "https://github.com/husamalaql/Quiz/releases/download/ota-latest/quiz-web-0.1.2.17.zip",
+  "checksum": "7bdbb8580353abcd0dc6bb38d395c1f54cb3ea6419ce4aefbeab46d9cb671e96"
 }
