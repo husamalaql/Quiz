@@ -71,8 +71,8 @@ export function startApplication(teacherRepository, updateService) {
     container.append(root);
     return {
       input, root, getValue: () => input.value, focus: () => input.focus(),
-      setInvalid: () => input.setAttribute("aria-invalid", "true"),
-      clearInvalid: () => input.removeAttribute("aria-invalid")
+      setInvalid: () => { input.setAttribute("aria-invalid", "true"); root.setAttribute("aria-invalid", "true"); },
+      clearInvalid: () => { input.removeAttribute("aria-invalid"); root.removeAttribute("aria-invalid"); }
     };
   }
 
