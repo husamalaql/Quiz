@@ -13,12 +13,12 @@ let gradle = await readFile(gradlePath, "utf8");
 
 // يضيف مكتبة التعليقات التوضيحية التي تحتاجها مكتبة Tink أثناء تصغير إصدار Release.
 if (!gradle.includes("com.google.code.findbugs:jsr305")) {
-  if (!/^dependencies\\s*\\{/m.test(gradle)) {
+  if (!/^dependencies\s*\{/m.test(gradle)) {
     throw new Error("لم يتم العثور على كتلة dependencies لإضافة مكتبة JSR-305.");
   }
   gradle = gradle.replace(
-    /^dependencies\\s*\\{/m,
-    (block) => block + "\\n    implementation 'com.google.code.findbugs:jsr305:3.0.2'"
+    /^dependencies\s*\{/m,
+    (match) => match + "\n    implementation 'com.google.code.findbugs:jsr305:3.0.2'"
   );
 }
 
