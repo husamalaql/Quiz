@@ -2,7 +2,6 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { CapacitorDownloader } from "@capgo/capacitor-downloader";
-import { AppInstallPlugin } from "@m430/capacitor-app-install";
 import { showToast } from "../components/toast/toast.js";
 import { showDialog, updateDialogProgress, closeDialog } from "../components/dialog/dialog.js";
 
@@ -177,7 +176,7 @@ function handleFailed(event) {
 async function installUpdate() {
   if (!fileUri || !downloadComplete) return;
   try {
-    const permission = await AppInstallPlugin.canInstallUnknownApps();
+    const permission = await QuizDevice.canInstallUnknownApps();
     if (!permission.granted) {
       const answer = await showDialog({
         title: "السماح بالتثبيت",
@@ -188,11 +187,11 @@ async function installUpdate() {
           { label: "إلغاء", value: "cancel", type: "info" }
         ]
       });
-      if (answer === "settings") await AppInstallPlugin.openInstallUnknownAppsSettings();
+      if (answer === "settings") await QuizDevice.openInstallUnknownAppsSettings();
       return;
     }
     const path = decodeURIComponent(fileUri.replace(/^file:\/\//, ""));
-    const result = await AppInstallPlugin.installApk({ filePath: path });
+    const result = await QuizDevice.installApk({ filePath: path });
     if (!result.completed) throw new Error(result.message || "تعذر فتح مثبت Android.");
     showToast("تم فتح مثبت Android لإكمال التحديث.", "success");
   } catch (error) {
