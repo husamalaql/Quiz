@@ -4,7 +4,8 @@ import { resolve } from "node:path";
 const manifestPath = resolve("android/app/src/main/AndroidManifest.xml");
 const permissions = [
   'android.permission.USE_BIOMETRIC',
-  'android.permission.CAMERA'
+  'android.permission.CAMERA',
+  'android.permission.VIBRATE'
 ];
 
 try {
