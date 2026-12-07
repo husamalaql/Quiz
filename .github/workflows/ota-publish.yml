@@ -56,7 +56,7 @@ jobs:
           const fs = require('fs');
           const packageVersion = require('./package.json').version;
           const baseParts = packageVersion.split('.').slice(0, 3);
-          if (baseParts.length !== 3 || baseParts.some(part => !/^\\d+$/.test(part))) {
+          if (baseParts.length !== 3 || baseParts.some(part => !/^[0-9]+$/.test(part))) {
             throw new Error('package.json must use MAJOR.MINOR.PATCH');
           }
           const base = baseParts.join('.');
@@ -102,7 +102,7 @@ jobs:
           BUNDLE_ID: ${{ steps.bundle.outputs.bundle_id }}
           ASSET_NAME: ${{ steps.bundle.outputs.asset_name }}
           CHECKSUM: ${{ steps.bundle.outputs.checksum }}
-          MIN_APP_VERSION: ${{ steps.bundle.outputs.version }}
+          MIN_APP_VERSION: 0.1.2
         shell: bash
         run: |
           set -euo pipefail
