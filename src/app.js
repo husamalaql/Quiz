@@ -59,7 +59,7 @@ export function startApplication(teacherRepository, updateService) {
         </button>
       </section>
       <section class="auth-update" aria-label="تحديث التطبيق">
-        <button class="auth-update-button" id="update-button" type="button">البحث عن تحديث</button>
+        <button class="auth-update-button" id="update-button" data-state="checking" type="button">البحث عن تحديث</button>
         <p class="auth-version">الإصدار: ${packageInfo.version}</p>
       </section>
     `;
@@ -71,29 +71,35 @@ export function startApplication(teacherRepository, updateService) {
     let pendingUpdate = false;
     let checkingUpdate = false;
 
+    // يحدّث نص زر التحديث وحالته لتتغير ألوان إطاره وفق النتيجة الحالية.
+    const setUpdateState = (label, state) => {
+      updateButton.textContent = label;
+      updateButton.dataset.state = state;
+    };
+
     updateButton.addEventListener("click", async () => {
       if (checkingUpdate) return;
       checkingUpdate = true;
       updateButton.disabled = true;
       try {
         if (!pendingUpdate) {
-          updateButton.textContent = "البحث عن تحديث";
+          setUpdateState("البحث عن تحديث", "checking");
           const result = await updateService.checkForUpdate();
           if (!result.available) {
-            updateButton.textContent = "هذا آخر تحديث";
+            setUpdateState("هذا آخر تحديث", "current");
             return;
           }
           pendingUpdate = true;
-          updateButton.textContent = "هناك تحديث جديد";
+          setUpdateState("هناك تحديث جديد", "available");
           return;
         }
 
-        updateButton.textContent = "تطبيق التحديث";
+        setUpdateState("تطبيق التحديث", "applying");
         updateButton.disabled = true;
         await updateService.applyPendingUpdate();
       } catch {
         pendingUpdate = false;
-        updateButton.textContent = "البحث عن تحديث";
+        setUpdateState("البحث عن تحديث", "checking");
         showToast("تعذر إكمال التحديث.", "error");
       } finally {
         checkingUpdate = false;
