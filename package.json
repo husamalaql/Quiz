@@ -22,8 +22,7 @@
     "@capacitor/splash-screen": "^8.0.0",
     "@capgo/capacitor-downloader": "^8.12.1",
     "@capgo/capacitor-native-biometric": "^8.9.3",
-    "@capgo/capacitor-updater": "^8.3.4",
-    "@m430/capacitor-app-install": "0.0.2"
+    "@capgo/capacitor-updater": "^8.3.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
