@@ -48,11 +48,15 @@ export function startApplication(teacherRepository) {
           <button class="auth-submit" id="login-button" type="submit">دخول</button>
         </form>
         <button class="auth-biometric" id="biometric-button" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 11a2 2 0 0 0-2 2c0 2.5-.4 4.5-1.2 6"/>
-            <path d="M14 13c0 3.2-.5 5.6-1.5 7.5M8 13c0 4-.7 6.5-2 8"/>
-            <path d="M6 10a6 6 0 0 1 11.8 1.5M4 8a8.5 8.5 0 0 1 16.5 2.5"/>
-            <path d="M18 15c-.1 2.1-.4 3.8-1 5.3"/>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 11a2 2 0 0 0-2 2c0 1.7-.3 3.4-.8 5"/>
+            <path d="M14 13c0 1.6-.2 3.2-.6 4.7"/>
+            <path d="M8.5 15a6 6 0 0 0 1.5 4"/>
+            <path d="M16 13a4 4 0 0 0-8 0"/>
+            <path d="M6 13a6 6 0 0 1 12 0c0 2.1-.3 4.2-1 6.2"/>
+            <path d="M4 13a8 8 0 0 1 16 0c0 2.8-.4 5.5-1.2 8"/>
+            <path d="M12 3a10 10 0 0 1 10 10"/>
+            <path d="M2 13A10 10 0 0 1 12 3"/>
           </svg>
           <span>الدخول عبر البصمة</span>
         </button>
