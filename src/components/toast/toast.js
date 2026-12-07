@@ -6,7 +6,7 @@ const ICONS = {
 };
 
 /* يعرض إشعاراً موحداً بلون يناسب نوع العملية ويزيله تلقائياً بعد خمس ثوانٍ. */
-export function showToast(message, type = "info") {
+export function showToast(message, type = "info", { shake = false } = {}) {
   const root = document.getElementById("toast-root");
   if (!root) return;
 
@@ -14,7 +14,7 @@ export function showToast(message, type = "info") {
   root.replaceChildren();
 
   const toast = document.createElement("div");
-  toast.className = "toast";
+  toast.className = shake ? "toast toast-shake" : "toast";
   toast.dataset.type = safeType;
   toast.setAttribute("role", safeType === "error" ? "alert" : "status");
 
