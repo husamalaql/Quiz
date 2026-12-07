@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/login-branding-ota]
   workflow_dispatch:
 
 permissions:
@@ -42,6 +42,9 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Generate Android app icons
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#172B4D' --splashBackgroundColor '#172B4D'
 
       - name: Sync Capacitor plugins
         run: npx cap sync android

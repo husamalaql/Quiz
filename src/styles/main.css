@@ -38,13 +38,36 @@ button {
 
 .auth-card {
   display: grid;
-  gap: 14px;
+  gap: 18px;
   width: min(100%, 390px);
   padding: 28px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+.auth-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-block-end: 4px;
+  color: #172b4d;
+}
+
+.auth-heading svg {
+  flex: 0 0 auto;
+  width: 25px;
+  height: 25px;
+  color: var(--color-primary);
+}
+
+.auth-heading h1 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .auth-form {
