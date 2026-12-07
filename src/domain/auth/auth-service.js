@@ -21,6 +21,22 @@ export class AuthService {
 
     if (!valid) return null;
 
+    return this.#toPublicTeacher(teacher);
+  }
+
+  /* يستعيد حساب المدرس المرتبط بالجهاز بعد نجاح التحقق البيومتري الأصلي. */
+  async loginWithBiometrics(name) {
+    const normalizedName = String(name ?? "").trim();
+    if (!normalizedName) return null;
+
+    const teacher = await this.teacherRepository.findByName(normalizedName);
+    if (!teacher) return null;
+
+    return this.#toPublicTeacher(teacher);
+  }
+
+  /* يمنع تسريب تجزئة كلمة المرور وملحها إلى طبقة العرض. */
+  #toPublicTeacher(teacher) {
     return {
       id: teacher.id,
       uuid: teacher.uuid,
