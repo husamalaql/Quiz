@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { SplashScreen } from "@capacitor/splash-screen";
 import { LiveUpdate } from "@capawesome/capacitor-live-update";
 import "./styles/main.css";
 import { createTeacherRepository } from "./data/database/index.js";
@@ -26,6 +27,14 @@ async function bootstrap() {
   } catch (error) {
     console.error("Application initialization failed:", error);
     showToast("تعذر تهيئة قاعدة البيانات. أعد تحميل الصفحة.", "error");
+  } finally {
+    if (Capacitor.getPlatform() === "android") {
+      try {
+        await SplashScreen.hide();
+      } catch (error) {
+        console.error("Splash screen could not be hidden:", error);
+      }
+    }
   }
 }
 
