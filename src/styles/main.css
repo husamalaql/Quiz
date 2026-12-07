@@ -7,9 +7,9 @@ button { cursor: pointer; }
 #app { min-height: 100vh; }
 .auth-page { display: grid; min-height: 100vh; place-items: center; padding: 24px 16px; }
 .auth-card { display: grid; gap: 14px; width: min(100%, 390px); padding: 28px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.auth-heading { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; color: var(--color-primary); }
+.auth-heading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin-bottom: 4px; color: var(--color-primary); }
 .auth-heading h1 { margin: 0; color: #172033; font-size: 20px; font-weight: 700; }
-.auth-heading svg { flex: 0 0 auto; width: 24px; height: 24px; }
+.auth-heading svg { flex: 0 0 auto; width: 30px; height: 30px; }
 .auth-form { display: grid; gap: 14px; }
 .auth-field { width: 100%; min-height: 48px; padding: 0 14px; color: inherit; background: #fbfcfe; border: 1px solid var(--color-border); border-radius: 11px; outline: none; transition: border-color 160ms ease, box-shadow 160ms ease; }
 .auth-field:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
@@ -20,7 +20,7 @@ button { cursor: pointer; }
 .auth-submit:disabled, .auth-biometric:disabled { cursor: wait; opacity: .7; }
 .auth-biometric { color: #26344d; background: #fff; border: 1px solid var(--color-border); }
 .auth-biometric:hover { background: #f7f9fc; }
-.auth-biometric svg { width: 21px; height: 21px; }
+.auth-biometric svg { flex: 0 0 auto; width: 25px; height: 25px; color: var(--color-primary); }
 .dashboard-page { min-height: 100vh; background: #f4f6fa; }
 .toast-root { position: fixed; z-index: 1000; inset-block-start: max(14px, env(safe-area-inset-top)); inset-inline: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toast { --toast-color: #2563eb; display: flex; align-items: flex-start; gap: 11px; width: min(100%, 560px); max-height: min(40vh, 320px); padding: 14px 16px; overflow: auto; color: #fff; background: var(--toast-color); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 16%); pointer-events: auto; animation: toast-enter 180ms ease-out; }
