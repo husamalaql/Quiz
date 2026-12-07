@@ -45,10 +45,16 @@ export async function checkForApkUpdate() {
   try {
     const existing = await Filesystem.stat({ directory: Directory.External, path: DOWNLOAD_PATH });
     if (Number(existing.size) === Number(asset.size)) {
-      downloadComplete = true;
-      return { available: true, version: metadata.version, downloaded: true };
+      try {
+        await verifyDownloadedFile();
+        downloadComplete = true;
+        return { available: true, version: metadata.version, downloaded: true };
+      } catch {
+        await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH });
+      }
+    } else {
+      await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH });
     }
-    await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH });
   } catch {}
   return { available: true, version: metadata.version, downloaded: false };
 }
