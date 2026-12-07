@@ -26,7 +26,7 @@ async function fetchOtaManifest() {
       signal: controller.signal
     });
     if (!response.ok) {
-      throw new Error("تعذر قراءة Manifest تحديث الواجهة (HTTP " + response.status + ").");
+      throw new Error("تعذر التحقق من التحديث.");
     }
 
     const manifest = await response.json();
@@ -43,10 +43,10 @@ async function fetchOtaManifest() {
     return manifest;
   } catch (error) {
     if (controller.signal.aborted) {
-      throw new Error("انتهت مهلة الاتصال بملف تحديث الواجهة.");
+      throw new Error("انتهت مهلة التحقق.");
     }
     if (error instanceof TypeError) {
-      throw new Error("تعذر الوصول إلى GitHub Raw للتحقق من تحديث الواجهة. تحقق من الإنترنت أو قيود الشبكة.");
+      throw new Error("تعذر الاتصال للتحقق من التحديث.");
     }
     throw error;
   } finally {
