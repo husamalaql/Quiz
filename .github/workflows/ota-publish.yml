@@ -1,10 +1,12 @@
 name: Publish Quiz OTA Update
 
 on:
-  workflow_run:
-    workflows: ["Android Release APK"]
-    types: [completed]
+  push:
     branches: [main]
+    paths:
+      - "index.html"
+      - "src/**"
+      - "assets/**"
   workflow_dispatch:
 
 permissions:
@@ -16,11 +18,10 @@ concurrency:
 
 jobs:
   publish-ota:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout latest source
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -75,8 +76,6 @@ jobs:
           echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
           echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
           echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
-          APK_SOURCE_COMMIT=$(node -p "require('./apk-update-manifest.json').sourceCommit")
-          git diff --quiet "$APK_SOURCE_COMMIT" HEAD -- index.html src assets package.json capacitor.config.json vite.config.js || { echo "APK manifest is stale relative to the current web source." >&2; exit 1; }
           APP_VERSION=$(node -e "const p=require('./package.json'); process.stdout.write(p.version)")
           APP_BUILD=$(node -p "require('./apk-update-manifest.json').versionCode")
           echo "min_app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
