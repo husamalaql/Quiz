@@ -1,3 +1,5 @@
+import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { showToast } from "./components/toast/toast.js";
 import { showCustomDialog } from "./components/dialog/custom-dialog.js";
 import packageInfo from "../package.json";
@@ -14,6 +16,39 @@ export function startApplication(teacherRepository, updateService) {
   let currentTeacher = null;
   let pendingUpdate = false;
   let checkingUpdate = false;
+  let settingsBackListener = null;
+  let settingsBackListenerToken = 0;
+
+  /* يزيل مستمع زر الرجوع عند مغادرة صفحة الإعدادات. */
+  function clearSettingsBackListener() {
+    settingsBackListenerToken += 1;
+    const listener = settingsBackListener;
+    settingsBackListener = null;
+    if (listener) {
+      listener.remove().catch((error) => {
+        console.warn("Could not remove settings back listener:", error);
+      });
+    }
+  }
+
+  /* يربط زر الرجوع في Android بعودة صفحة الإعدادات إلى لوحة التحكم. */
+  function attachSettingsBackListener() {
+    if (Capacitor.getPlatform() !== "android") return;
+    const listenerToken = ++settingsBackListenerToken;
+    App.addListener("backButton", () => {
+      if (listenerToken === settingsBackListenerToken) renderDashboard();
+    }).then((listener) => {
+      if (listenerToken !== settingsBackListenerToken) {
+        listener.remove().catch((error) => {
+          console.warn("Could not remove stale settings back listener:", error);
+        });
+        return;
+      }
+      settingsBackListener = listener;
+    }).catch((error) => {
+      console.warn("Android back button listener is unavailable:", error);
+    });
+  }
 
   renderLogin();
 
@@ -252,6 +287,7 @@ export function startApplication(teacherRepository, updateService) {
   }
 
   function renderDashboard() {
+    clearSettingsBackListener();
     app.className = "dashboard-page";
     app.innerHTML = `
       <header class="dashboard-toolbar" aria-label="شريط الأدوات الرئيسي">
@@ -279,8 +315,13 @@ export function startApplication(teacherRepository, updateService) {
     app.className = "settings-page";
     app.innerHTML = `
       <header class="settings-toolbar">
-        <button class="dashboard-toolbar-button" id="settings-back" type="button" aria-label="العودة">‹</button>
-        <h1>الإعدادات</h1><span></span>
+        <span aria-hidden="true"></span>
+        <h1>الإعدادات</h1>
+        <button class="dashboard-toolbar-button" id="settings-back" type="button" aria-label="العودة" title="العودة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6 15 12 9 18M15 12H3"/>
+          </svg>
+        </button>
       </header>
       <main class="settings-content">
         <button class="settings-action-button" id="change-password-button" type="button">تعديل كلمة المرور</button>
@@ -289,6 +330,7 @@ export function startApplication(teacherRepository, updateService) {
           <p class="auth-version">الإصدار: ${packageInfo.version}</p>
         </section>
       </main>`;
+    attachSettingsBackListener();
     document.getElementById("settings-back").addEventListener("click", renderDashboard);
     document.getElementById("change-password-button").addEventListener("click", beginPasswordChange);
     const updateButton = document.getElementById("update-button");
