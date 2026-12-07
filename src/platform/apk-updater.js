@@ -18,7 +18,7 @@ let progressVisible = false;
 let permissionListenerReady = false;
 let waitingForInstallPermission = false;
 
-/* يقرأ Manifest تحديث APK من GitHub Raw مع مهلة وفحص سلامة بنيته. */
+/* يقرأ بيانات تحديث APK مع مهلة اتصال وفحص سلامة بنيتها. */
 async function fetchManifest() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
