@@ -7,7 +7,7 @@
   },
   "plugins": {
     "CapacitorUpdater": {
-      "autoUpdate": "onLaunch",
+      "autoUpdate": false,
       "autoSplashscreen": true,
       "keepUrlPathAfterReload": true
     },
