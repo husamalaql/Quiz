@@ -92,11 +92,12 @@ export class SQLiteTeacherRepository {
   }
 
   async updatePassword(id, credentials) {
-    const result = await this.database.run(
+    await this.database.run(
       "UPDATE teachers SET password_hash = ?, password_salt = ?, password_type = ? WHERE id = ?",
       [credentials.passwordHash, credentials.passwordSalt, credentials.passwordType, id]
     );
-    if (Number(result.changes?.changes ?? result.changes ?? 0) === 0) {
+    const result = await this.database.query("SELECT id FROM teachers WHERE id = ? LIMIT 1", [id]);
+    if (!result.values?.length) {
       throw new Error("لم يتم العثور على حساب المستخدم لتحديث كلمة المرور.");
     }
   }
