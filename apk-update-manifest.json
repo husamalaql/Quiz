@@ -1,36 +1,36 @@
 {
   "appId": "com.husam.quiz",
   "version": "0.1.2",
-  "versionCode": 58,
-  "sourceCommit": "cd5b1445e943079e01a6d475402f548a921a94e9",
+  "versionCode": 59,
+  "sourceCommit": "d860a5310e3a32562691ef411dc09aaf5d4e7a37",
   "releaseNotes": "إضافة نظام تحديث APK تلقائي مع اختيار المعمارية والتنزيل في الخلفية والتحقق من سلامة الملف.",
   "assets": [
     {
       "abi": "arm64-v8a",
       "fileName": "app-arm64-v8a-release.apk",
-      "size": 5117178,
-      "sha256": "4375acfc40b072456df15cf4f0f9e0e37d7261e343522b30dd6302c6d0b4f260",
+      "size": 5117500,
+      "sha256": "4e7972df48bf9d5b283f7a772a253289a9658ae9d6a9b532032f2540342f8d98",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-arm64-v8a-release.apk"
     },
     {
       "abi": "armeabi-v7a",
       "fileName": "app-armeabi-v7a-release.apk",
-      "size": 4063544,
-      "sha256": "03e73f7df427c412aea2d9d040e69725b360376dc8cb3b577ac1369d8d9d011b",
+      "size": 4063866,
+      "sha256": "e66dffa199e6f3bbeaee6210d339fd7b0af907aeb61b6441fd82e4f311ee4f57",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-armeabi-v7a-release.apk"
     },
     {
       "abi": "x86",
       "fileName": "app-x86-release.apk",
-      "size": 5261720,
-      "sha256": "74b8f28bda95a1fa0e655cd134cb51089d2c2f4089911d20316a152444fb8f1d",
+      "size": 5262042,
+      "sha256": "5ef3961dc061f3b698663f86e72b92a64d21c85e1f67cac9fb4cf2af65518b6f",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-x86-release.apk"
     },
     {
       "abi": "x86_64",
       "fileName": "app-x86_64-release.apk",
-      "size": 5248551,
-      "sha256": "a53c6e96e6bc7e71565cfb668ce1335f3ec521c6d7c13909b496483106accf94",
+      "size": 5248873,
+      "sha256": "2bdccf740327d6edeec8920a9e421b4f185cd2e372782aa8e88d2db7718c49a7",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-x86_64-release.apk"
     }
   ]
