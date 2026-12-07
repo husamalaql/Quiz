@@ -60,7 +60,7 @@ export function startApplication(teacherRepository, updateService) {
       </section>
       <section class="auth-update" aria-label="تحديث التطبيق">
         <button class="auth-update-button" id="update-button" type="button">البحث عن تحديث</button>
-        <p class="auth-version">الإصدار الحالي: ${packageInfo.version}</p>
+        <p class="auth-version">الإصدار: ${packageInfo.version}</p>
       </section>
     `;
 
