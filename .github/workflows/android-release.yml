@@ -7,6 +7,7 @@ on:
       - "package-lock.json"
       - "capacitor.config.json"
       - "scripts/**"
+      - "native/**"
       - "android/**"
       - "ios/**"
       - "resources/**"
@@ -75,6 +76,9 @@ jobs:
         run: npm run android:permission
       - name: Configure APK update installation and device ABI bridge
         run: npm run android:updater
+      - name: Configure native biometric authentication
+        run: npm run android:biometric
+
       - name: Verify Android update configuration
         shell: bash
         run: |
@@ -85,6 +89,9 @@ jobs:
           grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' android/app/src/main/AndroidManifest.xml
           grep -q 'androidx.core.content.FileProvider' android/app/src/main/AndroidManifest.xml
           test -s android/app/src/main/java/com/husam/quiz/QuizDevicePlugin.java
+          test -s android/app/src/main/java/com/husam/quiz/QuizBiometricPlugin.java
+          grep -q 'registerPlugin(QuizBiometricPlugin.class)' android/app/src/main/java/com/husam/quiz/MainActivity.java
+          grep -q 'androidx.biometric:biometric:' android/app/build.gradle
       - name: Configure release signing and ABI outputs
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
