@@ -1,9 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
-const FIRST_UPDATE_CHECK_KEY = "quiz.ota.first-launch-check.v1";
-
-/* يؤكد سلامة الحزمة الحالية ثم يفحص تحديث الواجهة مرة واحدة عند أول تشغيل متصل. */
+/* يؤكد سلامة الحزمة الحالية ثم يفحص تحديث الواجهة مرة واحدة لكل إصدار Android أصلي. */
 export async function initializeOverTheAirUpdates() {
   if (!Capacitor.isNativePlatform()) return;
 
@@ -17,18 +15,21 @@ export async function initializeOverTheAirUpdates() {
   if (!navigator.onLine) return;
 
   try {
-    if (localStorage.getItem(FIRST_UPDATE_CHECK_KEY) === "completed") return;
+    const nativeVersion = await CapacitorUpdater.getBuiltinVersion();
+    const checkKey = `quiz.ota.first-launch-check.${nativeVersion.version}`;
+
+    if (localStorage.getItem(checkKey) === "completed") return;
 
     const latest = await CapacitorUpdater.getLatest();
 
     if (latest.major) {
-      localStorage.setItem(FIRST_UPDATE_CHECK_KEY, "completed");
+      localStorage.setItem(checkKey, "completed");
       return;
     }
 
     if (!latest.url || !latest.version) {
       if (latest.error === "no_new_version_available" || latest.kind === "up_to_date") {
-        localStorage.setItem(FIRST_UPDATE_CHECK_KEY, "completed");
+        localStorage.setItem(checkKey, "completed");
       }
       return;
     }
