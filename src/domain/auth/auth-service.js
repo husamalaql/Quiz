@@ -1,38 +1,48 @@
-import { verifyPassword } from "../security/password.js";
+import { verifyPassword, createPasswordRecord } from "../security/password.js";
 
-/* يتحقق من اسم المدرس وكلمة المرور بالاعتماد على مستودع البيانات المختار للمنصة. */
+/* يتحقق من بيانات المدرس ويدير إعدادات كلمة المرور دون كشف التجزئة لطبقة العرض. */
 export class AuthService {
   constructor(teacherRepository) {
     this.teacherRepository = teacherRepository;
   }
 
   async login(name, password) {
-    const normalizedName = name.trim();
+    const normalizedName = String(name ?? "").trim();
     if (!normalizedName || !password) return null;
 
     const teacher = await this.teacherRepository.findByName(normalizedName);
     if (!teacher) return null;
 
-    const valid = await verifyPassword(
-      password,
-      teacher.passwordSalt,
-      teacher.passwordHash
-    );
+    const valid = await verifyPassword(password, teacher.passwordSalt, teacher.passwordHash);
+    return valid ? this.#toPublicTeacher(teacher) : null;
+  }
 
-    if (!valid) return null;
+  /* يعيد نوع كلمة المرور المرتبط بالحساب لتجهيز واجهة تسجيل الدخول. */
+  async getPasswordType(name) {
+    const normalizedName = String(name ?? "").trim();
+    if (!normalizedName) return "text";
+    const teacher = await this.teacherRepository.findByName(normalizedName);
+    return teacher?.passwordType || "text";
+  }
 
-    return this.#toPublicTeacher(teacher);
+  /* يحدّث تجزئة كلمة المرور ونوعها في معاملة قاعدة البيانات نفسها. */
+  async changePassword(teacherId, password, passwordType) {
+    if (!teacherId || !password || !["text", "numeric-4", "numeric-6"].includes(passwordType)) {
+      throw new Error("بيانات كلمة المرور غير صالحة.");
+    }
+    const credentials = await createPasswordRecord(password);
+    await this.teacherRepository.updatePassword(teacherId, {
+      ...credentials,
+      passwordType
+    });
   }
 
   /* يستعيد حساب المدرس المرتبط بالجهاز بعد نجاح التحقق البيومتري الأصلي. */
   async loginWithBiometrics(name) {
     const normalizedName = String(name ?? "").trim();
     if (!normalizedName) return null;
-
     const teacher = await this.teacherRepository.findByName(normalizedName);
-    if (!teacher) return null;
-
-    return this.#toPublicTeacher(teacher);
+    return teacher ? this.#toPublicTeacher(teacher) : null;
   }
 
   /* يمنع تسريب تجزئة كلمة المرور وملحها إلى طبقة العرض. */
@@ -40,7 +50,8 @@ export class AuthService {
     return {
       id: teacher.id,
       uuid: teacher.uuid,
-      name: teacher.name
+      name: teacher.name,
+      passwordType: teacher.passwordType || "text"
     };
   }
 }
