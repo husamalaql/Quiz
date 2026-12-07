@@ -299,7 +299,7 @@ export function startApplication(teacherRepository, updateService) {
         </button>
         <button class="dashboard-toolbar-button dashboard-logout-button" id="logout-button" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 7-5 5 5 5"/><path d="M21 12H11"/>
           </svg>
         </button>
       </header>`;
@@ -319,7 +319,7 @@ export function startApplication(teacherRepository, updateService) {
         <h1>الإعدادات</h1>
         <button class="dashboard-toolbar-button" id="settings-back" type="button" aria-label="العودة" title="العودة">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 6 15 12 9 18M15 12H3"/>
+            <path d="M15 6 9 12 15 18M9 12H21"/>
           </svg>
         </button>
       </header>
