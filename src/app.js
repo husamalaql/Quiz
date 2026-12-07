@@ -2,9 +2,11 @@ import { showToast } from "./components/toast/toast.js";
 import packageInfo from "../package.json";
 import { AuthService } from "./domain/auth/auth-service.js";
 import {
-  protectCredentialsWithBiometrics,
-  readBiometricCredentials
+  isBiometricAvailable,
+  authenticateWithBiometrics
 } from "./platform/biometric.js";
+
+const BIOMETRIC_USERNAME_KEY = "quiz.biometric.username";
 
 /* يدير الانتقال بين شاشة الدخول ولوحة التحكم ويربط الواجهة بخدمات المصادقة. */
 export function startApplication(teacherRepository, updateService) {
@@ -70,6 +72,14 @@ export function startApplication(teacherRepository, updateService) {
     const loginButton = document.getElementById("login-button");
     const biometricButton = document.getElementById("biometric-button");
     const updateButton = document.getElementById("update-button");
+    biometricButton.hidden = true;
+    isBiometricAvailable()
+      .then((available) => {
+        if (biometricButton.isConnected) biometricButton.hidden = !available;
+      })
+      .catch(() => {
+        if (biometricButton.isConnected) biometricButton.hidden = true;
+      });
     let loginErrorActive = false;
     let pendingUpdate = false;
     let checkingUpdate = false;
@@ -179,17 +189,9 @@ export function startApplication(teacherRepository, updateService) {
           return;
         }
 
+        localStorage.setItem(BIOMETRIC_USERNAME_KEY, username.trim());
         showToast("تم تسجيل الدخول بنجاح.", "success");
         renderDashboard();
-
-        try {
-          const saved = await protectCredentialsWithBiometrics(username.trim(), password);
-          if (!saved) {
-            showToast("يمكن استخدام كلمة المرور. البصمة غير متاحة على هذا الجهاز.", "info");
-          }
-        } catch {
-          showToast("تم الدخول، لكن تعذر تفعيل الدخول بالبصمة.", "warning");
-        }
       } catch {
         showToast("تعذر الاتصال بقاعدة البيانات.", "error");
       } finally {
@@ -200,11 +202,17 @@ export function startApplication(teacherRepository, updateService) {
     biometricButton.addEventListener("click", async () => {
       biometricButton.disabled = true;
       try {
-        const credentials = await readBiometricCredentials();
-        const teacher = await authService.login(credentials.username, credentials.password);
+        const username = localStorage.getItem(BIOMETRIC_USERNAME_KEY);
+        if (!username) {
+          throw new Error("سجل الدخول بكلمة المرور أولاً لاستخدام الدخول بالبصمة.");
+        }
+
+        await authenticateWithBiometrics();
+        const teacher = await authService.loginWithBiometrics(username);
 
         if (!teacher) {
-          showToast("بيانات الدخول المحفوظة لم تعد صالحة. استخدم كلمة المرور.", "error");
+          localStorage.removeItem(BIOMETRIC_USERNAME_KEY);
+          showToast("تعذر العثور على الحساب المرتبط بالبصمة. استخدم كلمة المرور.", "error");
           return;
         }
 
