@@ -128,6 +128,8 @@ jobs:
             appId: 'com.husam.quiz',
             version: process.env.APP_VERSION,
             versionCode: Number(process.env.ANDROID_VERSION_CODE),
+            buildRun: Number(process.env.GITHUB_RUN_NUMBER),
+            sourceCommit: process.env.GITHUB_SHA,
             releaseNotes: 'إضافة نظام تحديث APK تلقائي مع اختيار المعمارية والتنزيل في الخلفية والتحقق من سلامة الملف.',
             changes: ['فحص تحديث APK عند تشغيل التطبيق', 'اختيار ملف APK حسب معمارية الجهاز', 'تنزيل بالخلفية مع شريط تقدم وإلغاء', 'التحقق من SHA-256 قبل التثبيت', 'نافذة رسائل موحدة للتحديثات'],
             assets
@@ -155,11 +157,6 @@ jobs:
             android/app/build/outputs/apk/release/app-x86_64-release.apk \
             update.json --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit apk-latest --title "Quiz $APP_VERSION (build $ANDROID_VERSION_CODE)" --notes "إصدار Quiz $APP_VERSION. ملفات APK الأربعة وبيانات التحديث متاحة للتنزيل."
-      - name: Point rolling release tag to source commit
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/apk-latest" -f sha="$GITHUB_SHA" -F force=true
       - name: Keep only the newest GitHub Release
         shell: bash
         env:
