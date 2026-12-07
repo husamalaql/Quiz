@@ -4,14 +4,6 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "رقم الإصدار مع v مثل v0.1.0"
-        required: true
-        default: "v0.1.0"
-        type: string
-
 permissions:
   contents: write
 
@@ -27,14 +19,8 @@ jobs:
       - name: Resolve release version
         id: version
         shell: bash
-        env:
-          VERSION_INPUT: ${{ inputs.version }}
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            TAG="$VERSION_INPUT"
-          else
-            TAG="${GITHUB_REF_NAME}"
-          fi
+          TAG="${GITHUB_REF_NAME}"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
             echo "صيغة الإصدار غير صحيحة: $TAG"
             exit 1
