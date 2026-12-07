@@ -24,10 +24,11 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .auth-biometric:hover { background: #f7f9fc; }
 .auth-biometric svg { flex: 0 0 auto; width: 25px; height: 25px; color: var(--color-primary); }
 
-.auth-update { display: grid; gap: 9px; width: min(100%, 390px); padding-top: 12px; border-top: 1px solid var(--color-border); text-align: center; }
+.auth-update { display: grid; gap: 7px; width: min(100%, 390px); text-align: center; }
 .auth-update-button { width: 100%; min-height: 42px; padding: 8px 12px; color: var(--color-primary); background: #fff; border: 1px solid var(--color-primary); border-radius: 10px; font-size: 14px; font-weight: 700; }
 .auth-update-button:hover { background: #f2f5ff; }
 .auth-update-button:disabled { cursor: wait; opacity: .65; }
+.auth-version { margin: 0; color: #657188; font-size: 11px; line-height: 1.5; }
 .dashboard-page { min-height: 100vh; background: #f4f6fa; }
 .toast-root { position: fixed; z-index: 1000; inset-block-start: max(14px, env(safe-area-inset-top)); inset-inline: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .toast { --toast-color: #2563eb; display: flex; align-items: flex-start; gap: 11px; width: min(100%, 560px); max-height: min(40vh, 320px); padding: 14px 16px; overflow: auto; color: #fff; background: var(--toast-color); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 16%); pointer-events: auto; animation: toast-enter 180ms ease-out; }
