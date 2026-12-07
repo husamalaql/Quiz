@@ -1,0 +1,164 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "وسم إصدار موجود مثل v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: quiz-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+      GH_TOKEN: \${{ github.token }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.inputs.tag || github.ref }}
+
+      - name: Resolve release version
+        id: version
+        shell: bash
+        run: |
+          if [[ "\${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG="\${{ inputs.tag }}"
+          else
+            TAG="\${GITHUB_REF_NAME}"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "وسم الإصدار يجب أن يكون مثل v1.0.0" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=\${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "version_code=\${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Validate signing secrets
+        shell: bash
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "\${!name}" ]]; then
+              echo "GitHub Actions secret $name is missing." >&2
+              exit 1
+            fi
+          done
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web application
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Generate Android app icons
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#172B4D' --splashBackgroundColor '#172B4D'
+
+      - name: Sync Capacitor plugins
+        run: npx cap sync android
+
+      - name: Enable biometric permission
+        run: npm run android:permission
+
+      - name: Verify biometric permission
+        run: grep -q 'android.permission.USE_BIOMETRIC' android/app/src/main/AndroidManifest.xml
+
+      - name: Configure release signing and ABI outputs
+        env:
+          APP_VERSION: \${{ steps.version.outputs.version }}
+          ANDROID_VERSION_CODE: \${{ steps.version.outputs.version_code }}
+        run: |
+          mkdir -p android/app
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/quiz-release.jks
+          keytool -list -keystore android/app/quiz-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          node scripts/configure-android-release.mjs
+
+      - name: Build signed AAB and ABI APKs
+        working-directory: android
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: Verify signed outputs
+        shell: bash
+        run: |
+          jarsigner -verify -verbose -certs android/app/build/outputs/bundle/release/app-release.aab >/dev/null
+          APK_DIR="android/app/build/outputs/apk/release"
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            FILE="$APK_DIR/app-$ABI-release.apk"
+            if [[ ! -s "$FILE" ]]; then
+              echo "Missing APK for ABI: $ABI" >&2
+              ls -la "$APK_DIR"
+              exit 1
+            fi
+            apksigner verify "$FILE"
+          done
+          test -s android/app/build/outputs/bundle/release/app-release.aab
+
+      - name: Remove signing key from workspace
+        if: always()
+        run: rm -f android/app/quiz-release.jks
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: \${{ steps.version.outputs.tag }}
+          name: Quiz \${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          overwrite_files: true
+          files: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+            android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
+            android/app/build/outputs/apk/release/app-x86-release.apk
+            android/app/build/outputs/apk/release/app-x86_64-release.apk
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+
+      - name: Keep only the newest GitHub Release
+        shell: bash
+        env:
+          CURRENT_TAG: \${{ steps.version.outputs.tag }}
+        run: |
+          gh release list --limit 1000 --json tagName --jq '.[].tagName' |
+          while IFS= read -r OLD_TAG; do
+            [[ -z "$OLD_TAG" || "$OLD_TAG" == "$CURRENT_TAG" ]] && continue
+            echo "Deleting previous GitHub Release: $OLD_TAG"
+            gh release delete "$OLD_TAG" --yes
+          done
