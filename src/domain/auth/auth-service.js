@@ -20,9 +20,9 @@ export class AuthService {
   /* يعيد نوع كلمة المرور المرتبط بالحساب لتجهيز واجهة تسجيل الدخول. */
   async getPasswordType(name) {
     const normalizedName = String(name ?? "").trim();
-    if (!normalizedName) return "numeric-4";
+    if (!normalizedName) return "text";
     const teacher = await this.teacherRepository.findByName(normalizedName);
-    return teacher?.passwordType || "numeric-4";
+    return teacher?.passwordType || "text";
   }
 
   /* يحدّث تجزئة كلمة المرور ونوعها في معاملة قاعدة البيانات نفسها. */
@@ -51,7 +51,7 @@ export class AuthService {
       id: teacher.id,
       uuid: teacher.uuid,
       name: teacher.name,
-      passwordType: teacher.passwordType || "numeric-4"
+      passwordType: teacher.passwordType || "text"
     };
   }
 }
