@@ -46,8 +46,8 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .dashboard-toolbar-button:focus-visible { outline: 3px solid rgb(49 94 251 / 28%); outline-offset: 2px; }
 .dashboard-toolbar-button.dashboard-logout-button { color: #c2414d; background: #fff1f2; border-color: #ffd5d9; }
 .dashboard-toolbar-button.dashboard-logout-button:hover { background: #ffe5e8; border-color: #f5b9c0; }
-.toast-root { position: fixed; z-index: 1000; inset-block-start: max(14px, env(safe-area-inset-top)); inset-inline: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
-.toast { --toast-color: #2563eb; display: flex; align-items: flex-start; gap: 11px; width: min(100%, 560px); max-height: min(40vh, 320px); padding: 14px 16px; overflow: auto; color: #fff; background: var(--toast-color); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 16%); pointer-events: auto; animation: toast-enter 180ms ease-out; }
+.toast-root { position: fixed; z-index: 1000; inset-block-start: calc(env(safe-area-inset-top, 0px) + 6px); inset-inline: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.toast { --toast-color: #2563eb; display: flex; align-items: flex-start; gap: 11px; width: min(100%, 560px); max-height: min(40vh, 320px); padding: 14px 16px; overflow: auto; color: #fff; background: var(--toast-color); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / 16%); pointer-events: auto; touch-action: pan-y; animation: toast-enter 180ms ease-out; }
 .toast[data-type="success"] { --toast-color: #15803d; }
 .toast[data-type="error"] { --toast-color: #b91c1c; }
 .toast[data-type="info"] { --toast-color: #1d4ed8; }
