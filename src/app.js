@@ -59,8 +59,7 @@ export function startApplication(teacherRepository, updateService) {
         </button>
       </section>
       <section class="auth-update" aria-label="تحديث التطبيق">
-        <button class="auth-update-button" id="update-button" type="button">التحقق من التحديث</button>
-        <p class="auth-update-status" id="update-status" role="status" aria-live="polite"></p>
+        <button class="auth-update-button" id="update-button" type="button">البحث عن تحديث</button>
         <p class="auth-version">الإصدار الحالي: ${packageInfo.version}</p>
       </section>
     `;
@@ -69,7 +68,6 @@ export function startApplication(teacherRepository, updateService) {
     const loginButton = document.getElementById("login-button");
     const biometricButton = document.getElementById("biometric-button");
     const updateButton = document.getElementById("update-button");
-    const updateStatus = document.getElementById("update-status");
     let pendingUpdate = false;
     let checkingUpdate = false;
 
@@ -79,25 +77,24 @@ export function startApplication(teacherRepository, updateService) {
       updateButton.disabled = true;
       try {
         if (!pendingUpdate) {
-          updateStatus.textContent = "جارٍ التحقق من وجود تحديث...";
+          updateButton.textContent = "البحث عن تحديث";
           const result = await updateService.checkForUpdate();
           if (!result.available) {
-            updateStatus.textContent = "أنت تستخدم آخر نسخة";
+            updateButton.textContent = "هذا آخر تحديث";
             return;
           }
           pendingUpdate = true;
-          updateButton.textContent = "تطبيق التحديث";
-          updateStatus.textContent = result.type === "apk"
-            ? "يوجد تحديث جديد يتطلب تحديث APK"
-            : "يوجد تحديث جديد";
+          updateButton.textContent = "هناك تحديث جديد";
           return;
         }
 
-        updateStatus.textContent = "جارٍ بدء تطبيق التحديث...";
+        updateButton.textContent = "تطبيق التحديث";
+        updateButton.disabled = true;
         await updateService.applyPendingUpdate();
-      } catch (error) {
-        updateStatus.textContent = error.message || "تعذر التحقق من التحديث.";
-        showToast(updateStatus.textContent, "error");
+      } catch {
+        pendingUpdate = false;
+        updateButton.textContent = "البحث عن تحديث";
+        showToast("تعذر إكمال التحديث.", "error");
       } finally {
         checkingUpdate = false;
         if (updateButton.isConnected) updateButton.disabled = false;
