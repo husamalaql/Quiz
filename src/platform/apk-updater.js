@@ -63,14 +63,7 @@ async function beginDownload() {
     downloadComplete = false;
     progressVisible = true;
 
-    const taskPromise = CapacitorDownloader.download({
-      id: DOWNLOAD_ID,
-      url: updateInfo.asset.downloadUrl,
-      destination: fileUri,
-      notification: "progress",
-      priority: "high"
-    });
-    const result = await showDialog({
+    const dialogPromise = showDialog({
       title: "تنزيل تحديث التطبيق",
       message: "جارٍ تنزيل الإصدار " + updateInfo.version + ". يمكنك المتابعة وسيستمر التنزيل في الخلفية.",
       type: "info",
@@ -80,8 +73,15 @@ async function beginDownload() {
         { label: "إلغاء", value: "cancel", type: "danger" }
       ]
     });
-    const task = await taskPromise;
-    activeId = task.id;
+    const task = await CapacitorDownloader.download({
+      id: DOWNLOAD_ID,
+      url: updateInfo.asset.downloadUrl,
+      destination: fileUri,
+      notification: "progress",
+      priority: "high"
+    });
+    if (!downloadComplete) activeId = task.id;
+    const result = await dialogPromise;
     if (result === "cancel") {
       const confirm = await showDialog({
         title: "إلغاء التنزيل",
@@ -98,7 +98,7 @@ async function beginDownload() {
       }
     }
     progressVisible = false;
-    if (task.state === "DONE") await handleCompleted({ id: task.id });
+    if (task.state === "DONE" && !downloadComplete) await handleCompleted({ id: task.id });
     if (task.state === "ERROR") handleFailed({ id: task.id, error: "فشل التنزيل." });
   } catch (error) {
     activeId = null;
@@ -123,7 +123,17 @@ async function prepareListeners() {
 
 /* يعرض سؤال التثبيت بعد اكتمال التنزيل ويحتفظ بالملف عند التأجيل. */
 async function handleCompleted(event) {
-  if (event.id !== activeId && event.id !== DOWNLOAD_ID) return;
+  if ((event.id !== activeId && event.id !== DOWNLOAD_ID) || downloadComplete) return;
+  try {
+    await verifyDownloadedFile();
+  } catch (error) {
+    activeId = null;
+    progressVisible = false;
+    closeDialog();
+    await Filesystem.deleteFile({ directory: Directory.Data, path: DOWNLOAD_PATH }).catch(() => {});
+    showToast("فشل التحقق من سلامة ملف التحديث: " + (error.message || "بصمة الملف غير مطابقة."), "error");
+    return;
+  }
   downloadComplete = true;
   activeId = null;
   progressVisible = false;
@@ -211,7 +221,7 @@ function validateMetadata(data) {
     if (!["arm64-v8a", "armeabi-v7a", "x86", "x86_64"].includes(item.abi) ||
         typeof item.downloadUrl !== "string" ||
         !item.downloadUrl.startsWith("https://github.com/husamalaql/Quiz/releases/download/apk-latest/") ||
-        !Number.isFinite(Number(item.size))) throw new Error("بيانات ملف APK غير صالحة.");
+        !Number.isFinite(Number(item.size)) || !/^[a-f0-9]{64}$/i.test(item.sha256 || "")) throw new Error("بيانات ملف APK غير صالحة.");
   }
 }
 
@@ -219,4 +229,17 @@ function validateMetadata(data) {
 function formatBytes(value) {
   const size = Number(value) || 0;
   return size < 1048576 ? Math.max(1, Math.round(size / 1024)) + " KB" : (size / 1048576).toFixed(2) + " MB";
+}
+
+/* يتحقق من بصمة SHA-256 للملف بعد التنزيل وقبل إتاحة التثبيت. */
+async function verifyDownloadedFile() {
+  const saved = await Filesystem.readFile({ directory: Directory.Data, path: DOWNLOAD_PATH });
+  const binary = atob(saved.data);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const actual = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+  if (actual.toLowerCase() !== updateInfo.asset.sha256.toLowerCase()) {
+    throw new Error("تعذر مطابقة بصمة SHA-256 للملف.");
+  }
 }
