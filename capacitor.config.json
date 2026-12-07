@@ -4,5 +4,13 @@
   "webDir": "dist",
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorUpdater": {
+      "appId": "com.husam.quiz",
+      "autoUpdate": "off",
+      "httpsOnly": true,
+      "publicKey": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA5ZWc0jmGkXi/9Dr1wBRc\nAOSZZ2sSd1h/DbDOyANENMAwF3Et9cEUFVoNqdVmvfLXi++zGJI0QecugJrBMwy+\njJgzaDilYvRpcKGcTKIsZcHHF71r0hp3vaWip7vEoSIEBvxh+2WMxElu8EywRBAm\nL3DzV7WmJwkHt6IYXhPkA52ClzsR6CwG+McO5XZudsMNu3JVwErdHXcMX3qR0Z7T\nrZiRbVQhpLjb80vcqDCA90i0IbfqKtW0fkxk4sqekoxTLCAY9p1RvBli9brllA6D\nLbOWZu0Bni4zUKDZbAGne8OVMFTLyh9FKnNYfCv/EMGqBlyC7V2dQ9mdz7f6KYem\nC7MtS5hMP3C/jUq1BIc1E0VBTHuUbzNuzAPnmRkrm7BqPbXBQfq75orSdVHb1Ruh\n5lxWynCtF12mf9G7+zb7FyGGe9023j7BlJbfWbcYifYjTncJdw7dgFQfzCq12Kze\n/RKmChA/3+108NnvJyDtg3Shqquhvq4AlvriNL5cXqEFCjlAL8x6VC1l+FZxP0of\nqUHvkJITWTgxwetR4CBVMhUcpZ/vVA3NrQ2oDfa+M+lGPtugSMVu+vtpWAz5Zbu9\nWnH186SRMs3N1yay12htm9O8NFqfLY2aDS0Jj0ZBn1dhURBkG+Lo9zYbtgJLGyN1\n7q/lLNiVH5qOx9YFI3J8+ucCAwEAAQ==\n-----END PUBLIC KEY-----"
+    }
   }
 }
