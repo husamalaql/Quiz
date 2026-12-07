@@ -19,48 +19,48 @@ let downloadComplete = false;
 let waitingForInstallPermission = false;
 let permissionListenerReady = false;
 
-/* يتحقق من بيانات الإصدار ويختار APK المطابق لمعمارية الجهاز عند كل تشغيل. */
+/* يفحص بيانات APK دون بدء التنزيل حتى يطلب المستخدم تطبيق التحديث. */
 export async function checkForApkUpdate() {
-  if (Capacitor.getPlatform() !== "android" || !navigator.onLine) return;
-  try {
-    const response = await fetch(METADATA_URL, { cache: "no-store" });
-    if (!response.ok) throw new Error("تعذر قراءة بيانات الإصدار.");
-    const metadata = await response.json();
-    validateMetadata(metadata);
-    const installed = await App.getInfo();
-    if (Number(metadata.versionCode) <= Number(installed.build || 0)) return;
+  if (Capacitor.getPlatform() !== "android") return null;
+  if (!navigator.onLine) throw new Error("تحقق من اتصال الإنترنت ثم أعد المحاولة.");
 
-    const device = await QuizDevice.getSupportedAbis();
-    const asset = metadata.assets.find((item) => device.abis.includes(item.abi));
-    if (!asset) {
-      showToast("لا يتوفر تحديث متوافق مع معمارية هذا الجهاز.", "warning");
-      return;
-    }
-
-    updateInfo = { ...metadata, asset };
-    fileUri = (await Filesystem.getUri({ directory: Directory.External, path: DOWNLOAD_PATH })).uri;
-    try {
-      const existing = await Filesystem.stat({ directory: Directory.External, path: DOWNLOAD_PATH });
-      if (Number(existing.size) === Number(asset.size)) {
-        await handleCompleted({ id: downloadRequestId });
-        return;
-      }
-      await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH });
-    } catch {}
-    const answer = await showDialog({
-      title: "يتوفر تحديث جديد",
-      message: "الإصدار " + metadata.version + " متاح للتثبيت.",
-      details: "حجم الملف: " + formatBytes(asset.size) + "\nنوع التغييرات: " + (metadata.changes || []).join("، "),
-      type: "info",
-      actions: [
-        { label: "تنزيل التحديث", value: "download", type: "success" },
-        { label: "إلغاء", value: "cancel", type: "info" }
-      ]
-    });
-    if (answer === "download") await beginDownload();
-  } catch (error) {
-    console.warn("APK update check failed:", error);
+  const response = await fetch(METADATA_URL, { cache: "no-store" });
+  if (!response.ok) throw new Error("تعذر قراءة بيانات إصدار APK.");
+  const metadata = await response.json();
+  validateMetadata(metadata);
+  const installed = await App.getInfo();
+  if (Number(metadata.versionCode) <= Number(installed.build || 0)) {
+    updateInfo = null;
+    downloadComplete = false;
+    return null;
   }
+
+  const device = await QuizDevice.getSupportedAbis();
+  const asset = metadata.assets.find((item) => device.abis.includes(item.abi));
+  if (!asset) throw new Error("لا يتوفر APK متوافق مع معمارية هذا الجهاز.");
+
+  updateInfo = { ...metadata, asset };
+  fileUri = (await Filesystem.getUri({ directory: Directory.External, path: DOWNLOAD_PATH })).uri;
+  downloadComplete = false;
+  try {
+    const existing = await Filesystem.stat({ directory: Directory.External, path: DOWNLOAD_PATH });
+    if (Number(existing.size) === Number(asset.size)) {
+      downloadComplete = true;
+      return { available: true, version: metadata.version, downloaded: true };
+    }
+    await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH });
+  } catch {}
+  return { available: true, version: metadata.version, downloaded: false };
+}
+
+/* يبدأ تنزيل APK أو يفتح مثبت Android إذا كان الملف قد نُزّل مسبقاً. */
+export async function applyApkUpdate() {
+  if (!updateInfo) throw new Error("يجب التحقق من وجود تحديث APK أولاً.");
+  if (downloadComplete) {
+    await installUpdate();
+    return;
+  }
+  await beginDownload();
 }
 
 /* يبدأ التنزيل الأصلي الذي يستمر عند تصغير التطبيق أو إخفاء نافذة التقدم. */
