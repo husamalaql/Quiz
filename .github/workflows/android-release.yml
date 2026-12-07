@@ -1,4 +1,4 @@
-name: Android Release
+name: Android Release APK
 
 on:
   push:
@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "وسم إصدار موجود مثل v1.0.0"
-        required: true
+        description: "وسم إصدار اختياري مثل v0.1.0؛ يقرأ من package.json عند تركه فارغاً"
+        required: false
         type: string
 
 permissions:
@@ -33,30 +33,38 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Resolve release version
         id: version
         shell: bash
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+          set -euo pipefail
+          if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
             TAG="${{ inputs.tag }}"
           else
-            TAG="${GITHUB_REF_NAME}"
+            VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")
+            TAG="v${VERSION}"
           fi
+
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "وسم الإصدار يجب أن يكون مثل v1.0.0" >&2
+            echo "وسم الإصدار غير صالح: $TAG" >&2
             exit 1
           fi
+
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "version_code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "سيتم نشر الإصدار: $TAG"
 
       - name: Validate signing secrets
         shell: bash
         run: |
+          set -euo pipefail
           for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
-            if [[ -z "${!name}" ]]; then
+            if [[ -z "${!name:-}" ]]; then
               echo "GitHub Actions secret $name is missing." >&2
               exit 1
             fi
@@ -80,7 +88,7 @@ jobs:
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
 
       - name: Build web application
         run: npm run build
@@ -104,45 +112,48 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.version }}
           ANDROID_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p android/app
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/quiz-release.jks
+          test -s android/app/quiz-release.jks
           keytool -list -keystore android/app/quiz-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
           node scripts/configure-android-release.mjs
 
-      - name: Build signed AAB and ABI APKs
+      - name: Build signed APKs only
         working-directory: android
-        run: ./gradlew --no-daemon bundleRelease assembleRelease
+        run: ./gradlew --no-daemon assembleRelease
 
-      - name: Verify signed outputs
+      - name: Verify four signed ABI APKs
         shell: bash
         run: |
-          jarsigner -verify -verbose -certs android/app/build/outputs/bundle/release/app-release.aab >/dev/null
+          set -euo pipefail
           APK_DIR="android/app/build/outputs/apk/release"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
             FILE="$APK_DIR/app-$ABI-release.apk"
             if [[ ! -s "$FILE" ]]; then
               echo "Missing APK for ABI: $ABI" >&2
-              ls -la "$APK_DIR"
+              find "$APK_DIR" -maxdepth 2 -type f -print || true
               exit 1
             fi
-            apksigner verify "$FILE"
+            "$BUILD_TOOLS/apksigner" verify --verbose "$FILE"
           done
-          test -s android/app/build/outputs/bundle/release/app-release.aab
+          ls -lh "$APK_DIR"/*-release.apk
 
       - name: Remove signing key from workspace
         if: always()
         run: rm -f android/app/quiz-release.jks
 
-      - name: Publish GitHub Release
+      - name: Publish APK GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          name: Quiz ${{ steps.version.outputs.tag }}
+          name: Quiz ${{ steps.version.outputs.version }}
           generate_release_notes: true
           overwrite_files: true
           files: |
-            android/app/build/outputs/bundle/release/app-release.aab
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
             android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
             android/app/build/outputs/apk/release/app-x86-release.apk
@@ -156,6 +167,7 @@ jobs:
         env:
           CURRENT_TAG: ${{ steps.version.outputs.tag }}
         run: |
+          set -euo pipefail
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' |
           while IFS= read -r OLD_TAG; do
             [[ -z "$OLD_TAG" || "$OLD_TAG" == "$CURRENT_TAG" ]] && continue
