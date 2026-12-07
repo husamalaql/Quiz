@@ -16,3 +16,6 @@ android/local.properties
 .idea/
 .vscode/
 .DS_Store
+# مفاتيح توقيع تطبيق Android
+*.jks
+*.keystore
