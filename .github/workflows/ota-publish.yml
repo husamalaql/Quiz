@@ -3,25 +3,38 @@ name: Publish Quiz OTA Update
 on:
   push:
     branches: [main]
+    paths:
+      - "index.html"
+      - "src/**"
+      - "assets/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - "vite.config.js"
+      - ".github/workflows/ota-publish.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: quiz-ota-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish-ota:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      CAPGO_API_KEY: ${{ secrets.CAPGO_API_KEY }}
-
     steps:
-      - name: Checkout source
+      - name: Checkout latest source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync latest main
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          git reset --hard origin/main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -34,17 +47,80 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Check Capgo credentials
-        if: env.CAPGO_API_KEY == ''
+      - name: Package OTA bundle and checksum
+        id: bundle
+        shell: bash
         run: |
-          echo "::warning::OTA upload skipped. Add the CAPGO_API_KEY GitHub Actions secret after creating the Quiz app and production channel in Capgo."
+          set -euo pipefail
+          VERSION=$(node <<'NODE'
+          const fs = require('fs');
+          const packageVersion = require('./package.json').version;
+          const baseParts = packageVersion.split('.').slice(0, 3);
+          if (baseParts.length !== 3 || baseParts.some(part => !/^\\d+$/.test(part))) {
+            throw new Error('package.json must use MAJOR.MINOR.PATCH');
+          }
+          const base = baseParts.join('.');
+          let counter = 0;
+          try {
+            const current = JSON.parse(fs.readFileSync('live-update-manifest.json', 'utf8')).version || '';
+            const parts = current.split('.');
+            if (parts.slice(0, 3).join('.') === base) {
+              const previous = Number(parts[3] || 0);
+              if (Number.isSafeInteger(previous) && previous >= 0) counter = previous;
+            }
+          } catch (_) {}
+          process.stdout.write(base + '.' + (counter + 1));
+          NODE
+          )
+          BUNDLE_ID="quiz-web-${VERSION}-${GITHUB_SHA::7}"
+          ASSET_NAME="quiz-web-${VERSION}.zip"
+          (cd dist && zip -qr "/tmp/${ASSET_NAME}" .)
+          CHECKSUM=$(sha256sum "/tmp/${ASSET_NAME}" | awk '{print $1}')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
+          echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
+          echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload delta bundle to Capgo production channel
-        if: env.CAPGO_API_KEY != ''
+      - name: Upload versioned OTA bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASSET_NAME: ${{ steps.bundle.outputs.asset_name }}
         run: |
-          npx --yes @capgo/cli@latest bundle upload com.husam.quiz \
-            --channel=production \
-            --delta \
-            --auto-bump patch \
-            --fail-on-incompatible \
-            --apikey "$CAPGO_API_KEY"
+          set -euo pipefail
+          if ! gh release view ota-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create ota-latest "/tmp/${ASSET_NAME}" \
+              --title "Quiz OTA Updates" \
+              --notes "حزم تحديث واجهة Quiz. يتم تطبيق التحديث يدوياً من شاشة تسجيل الدخول." \
+              --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          else
+            gh release upload ota-latest "/tmp/${ASSET_NAME}" --clobber --repo "$GITHUB_REPOSITORY"
+          fi
+
+      - name: Publish OTA manifest to repository
+        env:
+          OTA_VERSION: ${{ steps.bundle.outputs.version }}
+          BUNDLE_ID: ${{ steps.bundle.outputs.bundle_id }}
+          ASSET_NAME: ${{ steps.bundle.outputs.asset_name }}
+          CHECKSUM: ${{ steps.bundle.outputs.checksum }}
+          MIN_APP_VERSION: ${{ steps.bundle.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout -B publish-ota-manifest origin/main
+          node <<'NODE'
+          const fs = require('fs');
+          const manifest = {
+            version: process.env.OTA_VERSION,
+            bundleId: process.env.BUNDLE_ID,
+            minAppVersion: process.env.MIN_APP_VERSION,
+            url: 'https://github.com/' + process.env.GITHUB_REPOSITORY + '/releases/download/ota-latest/' + encodeURIComponent(process.env.ASSET_NAME),
+            checksum: process.env.CHECKSUM
+          };
+          fs.writeFileSync('live-update-manifest.json', JSON.stringify(manifest, null, 2) + '\\n');
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live-update-manifest.json
+          git commit -m "Publish Quiz OTA manifest ${OTA_VERSION}"
+          git push origin HEAD:main
