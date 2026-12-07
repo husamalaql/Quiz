@@ -305,7 +305,7 @@ export function startApplication(teacherRepository, updateService) {
   async function beginPasswordChange() {
     const choiceBody = document.createElement("div");
     choiceBody.className = "password-type-options";
-    let selectedType = currentTeacher?.passwordType || "numeric-4";
+    let selectedType = currentTeacher?.passwordType || "text";
     [["text", "كلمة مرور نصية"], ["numeric-4", "4 أرقام"], ["numeric-6", "6 أرقام"]].forEach(([value, label]) => {
       const item = document.createElement("label");
       item.className = "password-type-option";
