@@ -10,6 +10,7 @@ const METADATA_URL = "https://github.com/husamalaql/Quiz/releases/download/apk-l
 const DOWNLOAD_ID = "quiz-apk-update";
 const DOWNLOAD_PATH = "updates/quiz-update.apk";
 let activeId = null;
+let downloadRequestId = DOWNLOAD_ID;
 let updateInfo = null;
 let fileUri = null;
 let listenersReady = false;
@@ -56,9 +57,10 @@ async function beginDownload() {
   if (!updateInfo || activeId) return;
   try {
     await prepareListeners();
-    await Filesystem.mkdir({ directory: Directory.Data, path: "updates", recursive: true }).catch(() => {});
-    fileUri = (await Filesystem.getUri({ directory: Directory.Data, path: DOWNLOAD_PATH })).uri;
-    await Filesystem.deleteFile({ directory: Directory.Data, path: DOWNLOAD_PATH }).catch(() => {});
+    downloadRequestId = DOWNLOAD_ID + "-" + updateInfo.versionCode + "-" + Date.now();
+    await Filesystem.mkdir({ directory: Directory.External, path: "updates", recursive: true }).catch(() => {});
+    fileUri = (await Filesystem.getUri({ directory: Directory.External, path: DOWNLOAD_PATH })).uri;
+    await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH }).catch(() => {});
     downloadComplete = false;
     progressVisible = true;
 
@@ -73,7 +75,7 @@ async function beginDownload() {
       ]
     });
     const task = await CapacitorDownloader.download({
-      id: DOWNLOAD_ID,
+      id: downloadRequestId,
       url: updateInfo.asset.downloadUrl,
       destination: fileUri,
       notification: "progress",
@@ -111,7 +113,7 @@ async function beginDownload() {
 async function prepareListeners() {
   if (listenersReady) return;
   await CapacitorDownloader.addListener("downloadProgress", (event) => {
-    if (event.id !== activeId && event.id !== DOWNLOAD_ID) return;
+    if (event.id !== activeId && event.id !== downloadRequestId) return;
     const percent = Number(event.progress || 0) * 100;
     if (progressVisible) updateDialogProgress(percent);
   });
@@ -122,14 +124,14 @@ async function prepareListeners() {
 
 /* يعرض سؤال التثبيت بعد اكتمال التنزيل ويحتفظ بالملف عند التأجيل. */
 async function handleCompleted(event) {
-  if ((event.id !== activeId && event.id !== DOWNLOAD_ID) || downloadComplete) return;
+  if ((event.id !== activeId && event.id !== downloadRequestId) || downloadComplete) return;
   try {
     await verifyDownloadedFile();
   } catch (error) {
     activeId = null;
     progressVisible = false;
     closeDialog();
-    await Filesystem.deleteFile({ directory: Directory.Data, path: DOWNLOAD_PATH }).catch(() => {});
+    await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH }).catch(() => {});
     showToast("فشل التحقق من سلامة ملف التحديث: " + (error.message || "بصمة الملف غير مطابقة."), "error");
     return;
   }
@@ -165,7 +167,7 @@ async function handleCompleted(event) {
 
 /* يعرض خطأ التنزيل دون حذف بيانات التطبيق أو ملف الإصدار الحالي. */
 function handleFailed(event) {
-  if (event.id !== activeId && event.id !== DOWNLOAD_ID) return;
+  if (event.id !== activeId && event.id !== downloadRequestId) return;
   activeId = null;
   progressVisible = false;
   closeDialog();
@@ -206,7 +208,7 @@ async function cancelDownload() {
   downloadComplete = false;
   progressVisible = false;
   closeDialog();
-  await Filesystem.deleteFile({ directory: Directory.Data, path: DOWNLOAD_PATH }).catch(() => {});
+  await Filesystem.deleteFile({ directory: Directory.External, path: DOWNLOAD_PATH }).catch(() => {});
   showToast("تم إلغاء تنزيل التحديث.", "info");
 }
 
@@ -232,7 +234,7 @@ function formatBytes(value) {
 
 /* يتحقق من بصمة SHA-256 للملف بعد التنزيل وقبل إتاحة التثبيت. */
 async function verifyDownloadedFile() {
-  const saved = await Filesystem.readFile({ directory: Directory.Data, path: DOWNLOAD_PATH });
+  const saved = await Filesystem.readFile({ directory: Directory.External, path: DOWNLOAD_PATH });
   const binary = atob(saved.data);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
