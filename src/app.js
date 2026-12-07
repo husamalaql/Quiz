@@ -29,7 +29,7 @@ export function startApplication(teacherRepository, updateService) {
       input.type = "password";
       input.placeholder = placeholder;
       input.setAttribute("aria-label", placeholder);
-      input.autocomplete = "new-password";
+      input.autocomplete = id === "password" ? "current-password" : "new-password";
       input.required = true;
       container.append(input);
       return {
@@ -291,7 +291,12 @@ export function startApplication(teacherRepository, updateService) {
       </main>`;
     document.getElementById("settings-back").addEventListener("click", renderDashboard);
     document.getElementById("change-password-button").addEventListener("click", beginPasswordChange);
-    attachUpdateAction(document.getElementById("update-button"));
+    const updateButton = document.getElementById("update-button");
+    attachUpdateAction(updateButton);
+    if (pendingUpdate) {
+      updateButton.textContent = "يوجد تحديث جديد";
+      updateButton.dataset.state = "available";
+    }
     try {
       const version = await updateService.getCurrentVersion();
       const label = app.querySelector(".auth-version");
