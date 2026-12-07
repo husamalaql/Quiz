@@ -6,10 +6,11 @@
     "androidScheme": "https"
   },
   "plugins": {
-    "CapacitorUpdater": {
-      "autoUpdate": false,
-      "autoSplashscreen": true,
-      "keepUrlPathAfterReload": true
+    "LiveUpdate": {
+      "autoBlockRolledBackBundles": true,
+      "autoDeleteBundles": true,
+      "autoUpdateStrategy": "none",
+      "readyTimeout": 15000
     },
     "SplashScreen": {
       "launchAutoHide": false
