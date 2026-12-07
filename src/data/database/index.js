@@ -13,15 +13,12 @@ export async function createTeacherRepository() {
     ? await SQLiteTeacherRepository.create()
     : await IndexedDbTeacherRepository.create();
 
-  if (isAndroid) {
-    await repository.initialize();
-  }
-
+  if (isAndroid) await repository.initialize();
   await seedDefaultAdmin(repository);
   return repository;
 }
 
-/* يضيف المدير مرة واحدة فقط، مع حفظ تجزئة كلمة المرور والحقول الاختيارية فارغة. */
+/* يضيف المدير مرة واحدة مع تعيين كلمة المرور الأولية إلى أربعة أرقام. */
 async function seedDefaultAdmin(repository) {
   if (await repository.count() > 0) return;
 
@@ -31,6 +28,7 @@ async function seedDefaultAdmin(repository) {
     name: DEFAULT_ADMIN_NAME,
     phone: null,
     address: null,
+    passwordType: "numeric-4",
     ...credentials,
     createdAt: new Date().toISOString()
   };
