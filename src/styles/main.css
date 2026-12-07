@@ -24,6 +24,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .auth-submit:hover { background: var(--color-primary-hover); }
 .auth-submit.login-error-flash { color: #fff; background: #b91c1c; border-color: #991b1b; }
 .auth-submit:disabled, .auth-biometric:disabled { cursor: wait; opacity: .7; }
+.auth-biometric[hidden] { display: none; }
 .auth-biometric { color: #26344d; background: #fff; border: 1.5px solid #aebdd1; }
 .auth-biometric:hover { background: #f7f9fc; }
 .auth-biometric svg { flex: 0 0 auto; width: 25px; height: 25px; color: var(--color-primary); }
