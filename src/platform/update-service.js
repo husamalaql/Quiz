@@ -1,9 +1,60 @@
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import { CapacitorUpdater } from "@capgo/capacitor-updater";
+import { LiveUpdate } from "@capawesome/capacitor-live-update";
 import { checkForApkUpdate, applyApkUpdate } from "./apk-updater.js";
 
-/* يدير الفحص اليدوي ويفصل تحديث الواجهة OTA عن تحديث APK الأصلي. */
+const OTA_MANIFEST_URL = "https://raw.githubusercontent.com/husamalaql/Quiz/main/live-update-manifest.json";
+const OTA_RELEASE_PREFIX = "https://github.com/husamalaql/Quiz/releases/download/ota-latest/";
+
+function compareVersions(left, right) {
+  const a = String(left || "").split(".").map(Number);
+  const b = String(right || "").split(".").map(Number);
+  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+    const difference = (a[index] || 0) - (b[index] || 0);
+    if (difference !== 0) return difference > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+/* يقرأ ملف تحديث الواجهة من GitHub Raw مع مهلة اتصال وفحص للبيانات. */
+async function fetchOtaManifest() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(OTA_MANIFEST_URL + "?t=" + Date.now(), {
+      cache: "no-store",
+      signal: controller.signal
+    });
+    if (!response.ok) {
+      throw new Error("تعذر قراءة Manifest تحديث الواجهة (HTTP " + response.status + ").");
+    }
+
+    const manifest = await response.json();
+    if (
+      typeof manifest.version !== "string" ||
+      typeof manifest.bundleId !== "string" ||
+      typeof manifest.url !== "string" ||
+      !manifest.url.startsWith(OTA_RELEASE_PREFIX) ||
+      typeof manifest.checksum !== "string" ||
+      !/^[a-f0-9]{64}$/i.test(manifest.checksum)
+    ) {
+      throw new Error("بيانات تحديث الواجهة غير مكتملة أو غير صالحة.");
+    }
+    return manifest;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("انتهت مهلة الاتصال بملف تحديث الواجهة.");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("تعذر الوصول إلى GitHub Raw للتحقق من تحديث الواجهة. تحقق من الإنترنت أو قيود الشبكة.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/* يدير الفحص اليدوي وتطبيق تحديثات APK وOTA دون تنزيل قبل موافقة المستخدم. */
 export function createUpdateService() {
   let pendingUpdate = null;
 
@@ -18,60 +69,108 @@ export function createUpdateService() {
         throw new Error("التحقق من التحديثات متاح في تطبيق Android فقط.");
       }
       if (!navigator.onLine) {
-        throw new Error("تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+        throw new Error("لا يوجد اتصال بالإنترنت. اتصل بالشبكة ثم أعد التحقق.");
       }
 
       pendingUpdate = null;
-      let otaResult = null;
-      let otaError = null;
+      let apkError = null;
+      let apkResult = null;
 
       try {
-        otaResult = await CapacitorUpdater.getLatest();
-        if (otaResult.url && !otaResult.breaking && !otaResult.major && !otaResult.error) {
-          pendingUpdate = { type: "ota", update: otaResult };
-          return { available: true, type: "ota", version: otaResult.version };
-        }
-        if (otaResult.error && !String(otaResult.error).toLowerCase().includes("no_new_version_available")) {
-          otaError = new Error(otaResult.error);
-        }
+        apkResult = await checkForApkUpdate();
       } catch (error) {
-        const message = String(error?.message || error);
-        if (!message.toLowerCase().includes("no new version available")) {
-          otaError = error;
+        apkError = error;
+      }
+
+      if (apkResult?.available) {
+        pendingUpdate = { type: "apk", update: apkResult };
+        return {
+          available: true,
+          type: "apk",
+          version: apkResult.version,
+          downloaded: apkResult.downloaded
+        };
+      }
+
+      let manifest;
+      try {
+        manifest = await fetchOtaManifest();
+      } catch (error) {
+        if (apkError) {
+          throw new Error(
+            "تعذر التحقق من تحديث APK: " + apkError.message +
+            " تعذر كذلك التحقق من OTA: " + error.message
+          );
         }
+        throw error;
       }
 
-      const apk = await checkForApkUpdate();
-      if (apk?.available) {
-        pendingUpdate = { type: "apk", update: apk };
-        return { available: true, type: "apk", version: apk.version, downloaded: apk.downloaded };
+      const appInfo = await App.getInfo();
+      if (
+        manifest.minAppVersion &&
+        compareVersions(appInfo.version, manifest.minAppVersion) < 0
+      ) {
+        if (apkError) {
+          throw new Error("تحديث الواجهة يتطلب APK أحدث، وتعذر قراءة Manifest الخاص بتحديث APK: " + apkError.message);
+        }
+        throw new Error("يتطلب تحديث الواجهة تثبيت APK أحدث: " + manifest.minAppVersion);
       }
 
-      if (otaResult?.breaking || otaResult?.major) {
-        throw new Error("يتطلب هذا التحديث إصدار APK أحدث، لكن بيانات APK الجديدة غير متاحة حالياً.");
+      let currentBundle;
+      let nextBundle;
+      try {
+        await LiveUpdate.ready();
+        [currentBundle, nextBundle] = await Promise.all([
+          LiveUpdate.getCurrentBundle(),
+          LiveUpdate.getNextBundle()
+        ]);
+      } catch (error) {
+        throw new Error("تعذر فحص حزمة OTA الحالية: " + (error.message || "خطأ من خدمة التحديث."));
       }
-      if (otaError) {
-        throw new Error("تعذر التحقق من تحديث OTA: " + (otaError.message || "خطأ في الاتصال بخادم التحديث."));
+
+      if (currentBundle?.bundleId === manifest.bundleId) {
+        if (apkError) {
+          throw new Error("الواجهة محدثة، لكن تعذر التحقق من تحديث APK: " + apkError.message);
+        }
+        return { available: false };
       }
-      return { available: false };
+
+      pendingUpdate = {
+        type: "ota",
+        manifest,
+        alreadyDownloaded: nextBundle?.bundleId === manifest.bundleId
+      };
+      return { available: true, type: "ota", version: manifest.version };
     },
 
     async applyPendingUpdate() {
-      if (!pendingUpdate) throw new Error("تحقق من وجود تحديث أولاً.");
+      if (!pendingUpdate) {
+        throw new Error("تحقق من وجود تحديث أولاً.");
+      }
+
       if (pendingUpdate.type === "apk") {
         await applyApkUpdate();
         return;
       }
 
-      const latest = pendingUpdate.update;
-      const bundle = await CapacitorUpdater.download({
-        url: latest.url,
-        version: latest.version,
-        checksum: latest.checksum,
-        sessionKey: latest.sessionKey,
-        manifest: latest.manifest
-      });
-      await CapacitorUpdater.set({ id: bundle.id });
+      const manifest = pendingUpdate.manifest;
+      try {
+        if (!pendingUpdate.alreadyDownloaded) {
+          const bundle = await LiveUpdate.downloadBundle({
+            url: manifest.url,
+            bundleId: manifest.bundleId,
+            checksum: manifest.checksum,
+            artifactType: "zip"
+          });
+          if (!bundle) {
+            throw new Error("لم يرجع خادم التحديث حزمة صالحة.");
+          }
+        }
+        await LiveUpdate.setNextBundle({ bundleId: manifest.bundleId });
+        await LiveUpdate.reload();
+      } catch (error) {
+        throw new Error("تعذر تنزيل أو تطبيق تحديث الواجهة: " + (error.message || "خطأ غير معروف."));
+      }
     }
   };
 }
