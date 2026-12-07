@@ -31,8 +31,8 @@ export function startApplication(teacherRepository, updateService) {
             id="username"
             name="username"
             type="text"
-            placeholder="اسم المدرس"
-            aria-label="اسم المدرس"
+            placeholder="اسم المستخدم"
+            aria-label="اسم المستخدم"
             autocomplete="username"
             required
           />
@@ -49,23 +49,19 @@ export function startApplication(teacherRepository, updateService) {
           <button class="auth-submit" id="login-button" type="submit">دخول</button>
         </form>
         <button class="auth-biometric" id="biometric-button" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 11a2 2 0 0 0-2 2c0 1.7-.3 3.4-.8 5"/>
-            <path d="M14 13c0 1.6-.2 3.2-.6 4.7"/>
-            <path d="M8.5 15a6 6 0 0 0 1.5 4"/>
-            <path d="M16 13a4 4 0 0 0-8 0"/>
-            <path d="M6 13a6 6 0 0 1 12 0c0 2.1-.3 4.2-1 6.2"/>
-            <path d="M4 13a8 8 0 0 1 16 0c0 2.8-.4 5.5-1.2 8"/>
-            <path d="M12 3a10 10 0 0 1 10 10"/>
-            <path d="M2 13A10 10 0 0 1 12 3"/>
+          <!-- أيقونة البصمة من Iconoir، مرخصة برخصة MIT: https://iconoir.com/icons/fingerprint -->
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 3.516A9.004 9.004 0 0 1 20.648 8.5M21 22v-8M3 22V11c0-1.052.18-2.062.512-3"/>
+            <path d="M18 22V11.3C18 7.82 15.314 5 12 5s-6 2.82-6 6.3V14m0 8v-4"/>
+            <path d="M9 22V11.15C9 9.41 10.343 8 12 8c.865 0 1.645.385 2.193 1M15 22v-8m-3 8v-3.5m0-7.5v3"/>
           </svg>
           <span>الدخول عبر البصمة</span>
         </button>
-        <section class="auth-update" aria-label="تحديث التطبيق">
-          <p class="auth-version">الإصدار الحالي: ${packageInfo.version}</p>
-          <p class="auth-update-status" id="update-status" role="status" aria-live="polite"></p>
-          <button class="auth-update-button" id="update-button" type="button">التحقق من التحديث</button>
-        </section>
+      </section>
+      <section class="auth-update" aria-label="تحديث التطبيق">
+        <button class="auth-update-button" id="update-button" type="button">التحقق من التحديث</button>
+        <p class="auth-update-status" id="update-status" role="status" aria-live="polite"></p>
+        <p class="auth-version">الإصدار الحالي: ${packageInfo.version}</p>
       </section>
     `;
 
@@ -117,7 +113,7 @@ export function startApplication(teacherRepository, updateService) {
       try {
         const teacher = await authService.login(username, password);
         if (!teacher) {
-          showToast("اسم المدرس أو كلمة المرور غير صحيحة.", "error");
+          showToast("اسم المستخدم أو كلمة المرور غير صحيحة.", "error");
           return;
         }
 
