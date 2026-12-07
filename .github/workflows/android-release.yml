@@ -188,6 +188,6 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' |
           while IFS= read -r OLD_TAG; do
-            [[ -z "$OLD_TAG" || "$OLD_TAG" == "$CURRENT_TAG" ]] && continue
+            [[ -z "$OLD_TAG" || "$OLD_TAG" == "$CURRENT_TAG" || "$OLD_TAG" == "ota-latest" ]] && continue
             gh release delete "$OLD_TAG" --yes
           done
