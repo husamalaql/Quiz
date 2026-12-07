@@ -1,7 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { CapacitorUpdater } from "@capgo/capacitor-updater";
 
-/* يؤكد سلامة الحزمة الحالية ثم يفحص تحديث الواجهة مرة واحدة لكل إصدار Android أصلي. */
+/* يؤكد سلامة الحزمة الحالية ويفحص تحديثات الواجهة عند كل تشغيل متصل. */
 export async function initializeOverTheAirUpdates() {
   if (!Capacitor.isNativePlatform()) return;
 
@@ -15,24 +15,9 @@ export async function initializeOverTheAirUpdates() {
   if (!navigator.onLine) return;
 
   try {
-    const nativeVersion = await CapacitorUpdater.getBuiltinVersion();
-    const checkKey = `quiz.ota.first-launch-check.${nativeVersion.version}`;
-
-    if (localStorage.getItem(checkKey) === "completed") return;
-
     const latest = await CapacitorUpdater.getLatest();
 
-    if (latest.major) {
-      localStorage.setItem(checkKey, "completed");
-      return;
-    }
-
-    if (!latest.url || !latest.version) {
-      if (latest.error === "no_new_version_available" || latest.kind === "up_to_date") {
-        localStorage.setItem(checkKey, "completed");
-      }
-      return;
-    }
+    if (latest.major || !latest.url || !latest.version) return;
 
     const bundle = await CapacitorUpdater.download({
       url: latest.url,
