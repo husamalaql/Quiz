@@ -51,11 +51,14 @@ export function startApplication(teacherRepository, updateService) {
           <button class="auth-submit" id="login-button" type="submit">دخول</button>
         </form>
         <button class="auth-biometric" id="biometric-button" type="button">
-          <!-- أيقونة البصمة من Iconoir، مرخصة برخصة MIT: https://iconoir.com/icons/fingerprint -->
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 3.516A9.004 9.004 0 0 1 20.648 8.5M21 22v-8M3 22V11c0-1.052.18-2.062.512-3"/>
-            <path d="M18 22V11.3C18 7.82 15.314 5 12 5s-6 2.82-6 6.3V14m0 8v-4"/>
-            <path d="M9 22V11.15C9 9.41 10.343 8 12 8c.865 0 1.645.385 2.193 1M15 22v-8m-3 8v-3.5m0-7.5v3"/>
+          <!-- تعرض الأيقونة بصمة داخل إطار دائري مشابه لمؤشر البصمة في Android. -->
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="24" cy="24" r="21"/>
+            <path d="M10 24a14 14 0 0 1 28 0v3"/>
+            <path d="M14 24a10 10 0 0 1 20 0v5"/>
+            <path d="M18 24a6 6 0 0 1 12 0v8c0 3-.8 5.8-2.2 8"/>
+            <path d="M22 24a2 2 0 0 1 4 0v9c0 2.1-.4 4.1-1.2 6"/>
+            <path d="M16 34c-.4 2-1.1 3.8-2.2 5.4M32 34c-.5 1.7-1.2 3.3-2.2 4.7"/>
           </svg>
           <span>الدخول عبر البصمة</span>
         </button>
