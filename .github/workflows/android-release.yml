@@ -2,14 +2,8 @@ name: Android Release APK
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "وسم إصدار اختياري مثل v0.1.0؛ يقرأ من package.json عند تركه فارغاً"
-        required: false
-        type: string
 
 permissions:
   contents: write
@@ -32,32 +26,21 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
 
       - name: Resolve release version
         id: version
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          elif [[ -n "${{ inputs.tag }}" ]]; then
-            TAG="${{ inputs.tag }}"
-          else
-            VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")
-            TAG="v${VERSION}"
-          fi
-
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "وسم الإصدار غير صالح: $TAG" >&2
+          VERSION=$(node -e "console.log(JSON.parse(require('fs').readFileSync('package.json', 'utf8')).version)")
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "إصدار package.json غير صالح: $VERSION" >&2
             exit 1
           fi
-
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=apk-latest" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
-          echo "سيتم نشر الإصدار: $TAG"
+          echo "سيتم تحديث إصدار APK الثابت: apk-latest ($VERSION)"
 
       - name: Validate signing secrets
         shell: bash
@@ -146,26 +129,30 @@ jobs:
         if: always()
         run: rm -f android/app/quiz-release.jks
 
-      - name: Publish APK GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: Quiz ${{ steps.version.outputs.version }}
-          generate_release_notes: true
-          overwrite_files: true
-          files: |
-            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
-            android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
-            android/app/build/outputs/apk/release/app-x86-release.apk
-            android/app/build/outputs/apk/release/app-x86_64-release.apk
-          fail_on_unmatched_files: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Publish APK files to the rolling GitHub Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create apk-latest \
+              --title "Quiz Android APK Updates" \
+              --notes "ملفات APK مستقلة لمعالجات Android المختلفة." \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release upload apk-latest \
+            android/app/build/outputs/apk/release/app-arm64-v8a-release.apk \
+            android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk \
+            android/app/build/outputs/apk/release/app-x86-release.apk \
+            android/app/build/outputs/apk/release/app-x86_64-release.apk \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
 
       - name: Keep only the newest GitHub Release
         shell: bash
         env:
-          CURRENT_TAG: ${{ steps.version.outputs.tag }}
+          CURRENT_TAG: apk-latest
         run: |
           set -euo pipefail
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name' |
