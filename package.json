@@ -11,7 +11,8 @@
     "android:add": "cap add android",
     "android:open": "cap open android",
     "android:permission": "node scripts/ensure-android-permission.mjs",
-    "android:updater": "node scripts/configure-android-updater.mjs"
+    "android:updater": "node scripts/configure-android-updater.mjs",
+    "android:biometric": "node scripts/configure-android-biometric.mjs"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
@@ -23,7 +24,6 @@
     "@capacitor/file-transfer": "^2.0.6",
     "@capacitor/splash-screen": "^8.0.0",
     "@capawesome/capacitor-live-update": "^8.0.0",
-    "@capgo/capacitor-native-biometric": "^8.9.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
