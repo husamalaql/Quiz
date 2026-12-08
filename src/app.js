@@ -426,7 +426,7 @@ export function startApplication(teacherRepository, updateService) {
     const templateData = {
       name: "",
       paperSize: "A4",
-      margins: { top: "", bottom: "", right: "", left: "" }
+      margins: { top: "10", bottom: "10", right: "10", left: "10" }
     };
     app.className = "template-editor-page";
     app.innerHTML = `
