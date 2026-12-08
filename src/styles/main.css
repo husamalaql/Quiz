@@ -247,3 +247,41 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
   .start-header-tool-field input, .start-header-tool-field select { width: 68px; }
   .start-header-font-name select { width: 125px; }
 }
+
+/* مساحة تصميم حرة للبطاقات المستقلة بدلاً من شبكة الجدول والخلايا. */
+.template-start-header-page { min-height: 100vh; background: #eef1f6; }
+.card-designer-toolbar { position: relative; z-index: 3; padding: 7px 9px; background: #f7f8fa; border-bottom: 1px solid #d5dbe4; box-shadow: 0 2px 5px rgb(20 35 60 / 8%); }
+.card-toolbar-actions { display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap; }
+.card-tool-icon { display: grid; place-items: center; width: 39px; height: 39px; padding: 8px; color: #354256; background: #fff; border: 1px solid #d2d9e3; border-radius: 8px; cursor: pointer; }
+.card-tool-icon:hover, .card-tool-icon:focus-visible { color: #174ea6; background: #eaf1fb; border-color: #9db7dc; outline: 0; }
+.card-tool-icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.card-tool-icon.card-tool-primary { color: #fff; background: #2859a5; border-color: #2859a5; }
+.card-toolbar-divider { width: 1px; height: 28px; margin: 0 4px; background: #cbd3df; }
+.card-tool-panel { position: relative; display: flex; align-items: end; gap: 9px; flex-wrap: wrap; margin: 8px auto 0; padding: 12px 42px 12px 12px; background: #fff; border: 1px solid #d5dce6; border-radius: 10px; box-shadow: 0 5px 16px rgb(30 45 70 / 10%); }
+.card-tool-panel[hidden] { display: none; }
+.card-panel-field { display: grid; gap: 5px; min-width: 95px; color: #4b586b; font-size: 11px; font-weight: 600; }
+.card-panel-field input, .card-panel-field select { box-sizing: border-box; width: 100%; min-height: 35px; padding: 5px 8px; color: #202b3c; background: #fff; border: 1px solid #c4cedb; border-radius: 6px; font: inherit; font-size: 12px; }
+.card-panel-color { display: grid; place-items: center; width: 38px; height: 35px; padding: 3px; background: #fff; border: 1px solid #c4cedb; border-radius: 6px; }
+.card-panel-color input { width: 29px; height: 27px; padding: 0; border: 0; background: transparent; }
+.card-panel-close { position: absolute; top: 7px; left: 7px; display: grid; place-items: center; width: 29px; height: 29px; padding: 5px; color: #596579; background: #f1f3f6; border: 0; border-radius: 6px; }
+.card-panel-close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
+.card-designer-workspace { min-height: 220px; padding: 18px 10px 28px; }
+.card-designer-paper-scroll { width: 100%; overflow-x: auto; padding: 2px 0 14px; }
+.card-designer-paper { display: flex; align-items: flex-start; align-content: flex-start; flex-wrap: wrap; gap: 0; box-sizing: border-box; width: min(100%, 1123px); min-height: 80px; margin: 0 auto; padding: 12px; background: #fff; border: 1px solid #cbd3df; box-shadow: 0 2px 8px rgb(24 39 75 / 12%); }
+.header-design-card { position: relative; box-sizing: border-box; flex: 0 0 auto; max-width: 100%; min-height: 0; background-repeat: no-repeat; background-position: center; background-size: cover; overflow: visible; cursor: pointer; }
+.header-design-card.is-selected { outline: 2px solid #3974d6; outline-offset: 2px; }
+.header-design-card-content { box-sizing: border-box; min-width: 24mm; max-width: 100%; min-height: 1em; white-space: pre-wrap; overflow-wrap: anywhere; outline: 0; }
+.header-design-card-content:empty::before { color: #8b96a8; content: attr(data-placeholder); pointer-events: none; }
+.header-design-card-content-image { display: block; max-width: 100%; height: auto; margin-top: 5px; }
+.card-designer-empty { width: 100%; margin: 10px; color: #8b96a8; font-size: 13px; text-align: center; }
+.card-designer-hint { margin: 9px 0 0; color: #738096; font-size: 11px; text-align: center; }
+.preview-header-card { box-sizing: border-box; flex: 0 0 auto; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; background-position: center; background-repeat: no-repeat; background-size: cover; }
+@media (max-width: 560px) {
+  .card-designer-toolbar { padding: 6px; }
+  .card-toolbar-actions { gap: 4px; }
+  .card-tool-icon { width: 36px; height: 36px; padding: 7px; }
+  .card-tool-panel { justify-content: center; padding: 42px 9px 10px; }
+  .card-panel-field { min-width: 82px; }
+  .card-designer-workspace { padding: 12px 7px 22px; }
+  .card-designer-paper { padding: 8px; }
+}
