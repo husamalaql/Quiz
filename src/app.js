@@ -52,6 +52,7 @@ function normalizeStartHeader(source) {
     backgroundColor: /^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff",
     backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
     backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
+    borderRadius: Math.max(0, Math.min(100, Number.isFinite(Number(card.borderRadius)) ? Number(card.borderRadius) : 0)),
     border: {
       enabled: card.border?.enabled !== false,
       color: /^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba",
@@ -712,7 +713,8 @@ export function startApplication(teacherRepository, updateService) {
         forward: '<path d="M4 12h15M13 6l6 6-6 6"/><path d="M4 5v14"/>',
         backward: '<path d="M20 12H5M11 6l-6 6 6 6"/><path d="M20 5v14"/>',
         widthMode: '<path d="M4 7h16M4 17h16M7 4 4 7l3 3M17 14l3 3-3 3"/>',
-        heightMode: '<path d="M7 4v16M17 4v16M4 7l3-3 3 3M14 17l3 3 3-3"/>'
+        heightMode: '<path d="M7 4v16M17 4v16M4 7l3-3 3 3M14 17l3 3 3-3"/>',
+        corners: '<rect x="3" y="3" width="18" height="18" rx="6"/>'
       };
       const iconButton = (action, title, path, extra = "") => '<button type="button" class="card-tool-icon ' + extra + '" data-card-tool="' + action + '" title="' + title + '" aria-label="' + title + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg></button>';
       app.className = "template-start-header-page";
@@ -745,6 +747,7 @@ export function startApplication(teacherRepository, updateService) {
                 ${iconButton("border", "إعدادات الإطار", icons.border)}
                 ${iconButton("background", "لون خلفية البطاقة", icons.background)}
                 ${iconButton("image", "اختيار صورة خلفية", icons.image)}
+                ${iconButton("corners", "تدوير الزوايا", icons.corners)}
               </div>
             </section>
             <section class="card-toolbar-group" aria-label="تنسيق النص">
@@ -768,24 +771,104 @@ export function startApplication(teacherRepository, updateService) {
           <input id="card-background-image-input" type="file" accept="image/*" hidden>
         </nav>
         <main class="card-designer-workspace">
-          <div class="card-designer-paper-scroll">
-            <section class="card-designer-paper" id="card-designer-paper" aria-label="الجزء العلوي من ورقة الاختبار">
-              <div class="card-designer-header-area" id="card-designer-header-area">
-                <div class="card-designer-header-content" id="card-designer-header-content"></div>
-              </div>
-            </section>
+          <div class="card-designer-paper-scroll" id="card-designer-paper-scroll">
+            <div class="card-designer-paper-frame" id="card-designer-paper-frame">
+              <section class="card-designer-paper" id="card-designer-paper" aria-label="ورقة الاختبار كاملة">
+                <div class="card-designer-header-area" id="card-designer-header-area">
+                  <div class="card-designer-header-content" id="card-designer-header-content"></div>
+                </div>
+              </section>
+            </div>
           </div>
-          <p class="card-designer-hint">تظهر هنا الترويسة العلوية فقط. أضف البطاقات وحررها داخل حدود الهوامش المحددة للقالب.</p>
         </main>`;
       const paper = document.getElementById("card-designer-paper");
+      const paperFrame = document.getElementById("card-designer-paper-frame");
+      const paperScroll = document.getElementById("card-designer-paper-scroll");
       const headerArea = document.getElementById("card-designer-header-area");
       const headerContent = document.getElementById("card-designer-header-content");
-      headerContent.style.position = "relative";
-      headerContent.style.minHeight = "42mm";
-      paper.style.width = (paperWidthMm * 96 / 25.4) + "px";
+      const paperHeightMm = ({ A3: 420, A4: 297, A5: 210 })[templateData.paperSize] || 297;
+      const paperWidthPx = paperWidthMm * 96 / 25.4;
+      const paperHeightPx = paperHeightMm * 96 / 25.4;
+      let zoomScale = 1;
+      let manualZoom = false;
+      paper.style.width = paperWidthPx + "px";
+      paper.style.height = paperHeightPx + "px";
       paper.style.maxWidth = "none";
-      headerArea.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm 8mm ${pageMarginsMm.left}mm`;
-      headerArea.style.minHeight = `${Math.max(42, pageMarginsMm.top + 16)}mm`;
+      paper.style.position = "absolute";
+      paper.style.top = "0";
+      paper.style.left = "0";
+      paper.style.transformOrigin = "top left";
+      paperFrame.style.width = paperWidthPx + "px";
+      paperFrame.style.height = paperHeightPx + "px";
+      headerContent.style.position = "relative";
+      headerContent.style.minHeight = "0";
+      headerArea.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm 0 ${pageMarginsMm.left}mm`;
+      headerArea.style.minHeight = "0";
+
+      /* يضبط مقياس الورقة لعرضها كاملة، ويحافظ على موضع نقطة اللمس أثناء التكبير. */
+      function applyPaperZoom(nextScale, anchor = null) {
+        zoomScale = Math.max(0.25, Math.min(3, nextScale));
+        paper.style.transform = `scale(${zoomScale})`;
+        paperFrame.style.width = paperWidthPx * zoomScale + "px";
+        paperFrame.style.height = paperHeightPx * zoomScale + "px";
+        if (anchor) {
+          requestAnimationFrame(() => {
+            const frameRect = paperFrame.getBoundingClientRect();
+            paperScroll.scrollLeft += frameRect.left + anchor.contentX * zoomScale - anchor.clientX;
+            paperScroll.scrollTop += frameRect.top + anchor.contentY * zoomScale - anchor.clientY;
+          });
+        }
+      }
+
+      /* يجعل الورقة كاملة مرئية داخل مساحة العمل عند فتح المحرر أو تغيير أبعاد الشاشة. */
+      function fitPaperToWorkspace() {
+        if (manualZoom) return;
+        const availableWidth = Math.max(1, paperScroll.clientWidth - 16);
+        const availableHeight = Math.max(1, paperScroll.clientHeight - 16);
+        applyPaperZoom(Math.min(1, availableWidth / paperWidthPx, availableHeight / paperHeightPx));
+      }
+
+      let pinchStartDistance = 0;
+      let pinchStartScale = 1;
+      let pinchAnchor = null;
+      paperScroll.addEventListener("touchstart", (event) => {
+        if (event.touches.length !== 2) return;
+        const first = event.touches[0];
+        const second = event.touches[1];
+        pinchStartDistance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+        pinchStartScale = zoomScale;
+        const centerX = (first.clientX + second.clientX) / 2;
+        const centerY = (first.clientY + second.clientY) / 2;
+        const frameRect = paperFrame.getBoundingClientRect();
+        pinchAnchor = {
+          clientX: centerX,
+          clientY: centerY,
+          contentX: (centerX - frameRect.left) / zoomScale,
+          contentY: (centerY - frameRect.top) / zoomScale
+        };
+      }, { passive: true });
+      paperScroll.addEventListener("touchmove", (event) => {
+        if (event.touches.length !== 2 || !pinchStartDistance || !pinchAnchor) return;
+        event.preventDefault();
+        const first = event.touches[0];
+        const second = event.touches[1];
+        const distance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+        manualZoom = true;
+        applyPaperZoom(pinchStartScale * distance / pinchStartDistance, pinchAnchor);
+      }, { passive: false });
+      const finishPinch = () => {
+        pinchStartDistance = 0;
+        pinchAnchor = null;
+      };
+      paperScroll.addEventListener("touchend", finishPinch, { passive: true });
+      paperScroll.addEventListener("touchcancel", finishPinch, { passive: true });
+      if (typeof ResizeObserver !== "undefined") {
+        const paperResizeObserver = new ResizeObserver(fitPaperToWorkspace);
+        paperResizeObserver.observe(paperScroll);
+      }
+      window.addEventListener("resize", fitPaperToWorkspace);
+      requestAnimationFrame(fitPaperToWorkspace);
+
       const panel = document.getElementById("card-tool-panel");
       const backgroundInput = document.getElementById("card-background-image-input");
       let activeTool = "";
@@ -849,6 +932,7 @@ export function startApplication(teacherRepository, updateService) {
           align: field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
             field("typography.wordSpacing", "توزيع الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.25em","متوسط"],["0.5em","واسع"]] }) +
             field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
+          corners: field("borderRadius", "تدوير الزوايا بالبكسل", "number", card.borderRadius, { min: 0, max: 100, step: 1 }),
           layout: modeToggle("layout.widthMode", "العرض حسب المحتوى", "widthMode", card.layout.widthMode === "auto") +
             field("layout.width", "العرض بالملليمتر", "number", Math.min(card.layout.width, maxCardWidthMm), { min: 1, max: maxCardWidthMm, step: 1, disabled: card.layout.widthMode === "auto" }) +
             modeToggle("layout.heightMode", "الارتفاع حسب المحتوى", "heightMode", card.layout.heightMode === "auto") +
@@ -955,13 +1039,17 @@ export function startApplication(teacherRepository, updateService) {
           card.layout.width = Math.max(1, Math.min(maxCardWidthMm, Number(card.layout.width) || 60));
           card.layout.height = Math.max(5, Math.min(300, Number(card.layout.height) || 20));
         }
+        if (input.dataset.cardField === "borderRadius") {
+          card.borderRadius = Math.max(0, Math.min(100, value));
+        }
         if (input.dataset.cardField === "backgroundColor") card.backgroundImageDataUrl = "";
         renderCards();
         renderToolPanel();
       }
       function renderCards() {
         headerContent.innerHTML = "";
-        headerContent.style.minHeight = "42mm";
+        headerContent.style.minHeight = "0";
+        headerContent.style.height = "auto";
         headerData.cards.forEach((card, index) => {
           const element = document.createElement("article");
           element.className = "header-design-card" + (card.id === selectedCardId ? " is-selected" : "");
@@ -1017,6 +1105,7 @@ export function startApplication(teacherRepository, updateService) {
           element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
           if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
           element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+          element.style.borderRadius = card.borderRadius + "px";
           element.style.zIndex = String(index + 1);
           if (card.position) {
             element.style.position = "absolute";
@@ -1087,16 +1176,17 @@ export function startApplication(teacherRepository, updateService) {
           });
           headerContent.append(element);
         });
-        const areaRect = headerContent.getBoundingClientRect();
-        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) =>
-          Math.max(bottom, (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96), 0);
-        headerContent.style.minHeight = Math.max(42, contentBottomMm + 2) + "mm";
         if (!headerData.cards.length) {
           const empty = document.createElement("p");
           empty.className = "card-designer-empty";
           empty.textContent = "أضف بطاقة لبدء تصميم الترويسة.";
           headerContent.append(empty);
         }
+        const areaRect = headerContent.getBoundingClientRect();
+        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) =>
+          Math.max(bottom, (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96), 0);
+        const naturalHeightMm = headerContent.scrollHeight * 25.4 / 96;
+        headerContent.style.height = Math.max(contentBottomMm, naturalHeightMm) + "mm";
       }
       app.querySelectorAll("[data-card-tool]").forEach((button) => button.addEventListener("click", () => {
         const action = button.dataset.cardTool;
@@ -1129,7 +1219,7 @@ export function startApplication(teacherRepository, updateService) {
           return;
         }
         if (action === "choose-background-image" || action === "image") { backgroundInput.click(); return; }
-        if (["border","background","text","bold","align","layout","padding","margin"].includes(action)) {
+        if (["border","background","text","bold","align","layout","padding","margin","corners"].includes(action)) {
           activeTool = activeTool === action ? "" : action;
           renderToolPanel();
         }
@@ -1254,7 +1344,7 @@ export function startApplication(teacherRepository, updateService) {
     sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
     sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
     content.style.position = "relative";
-    content.style.minHeight = "42mm";
+    content.style.minHeight = "0";
     content.style.display = "flex";
     content.style.flexWrap = "wrap";
     content.style.alignContent = "flex-start";
@@ -1276,6 +1366,7 @@ export function startApplication(teacherRepository, updateService) {
       element.style.backgroundSize = "cover";
       element.style.backgroundPosition = "center";
       element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+      element.style.borderRadius = card.borderRadius + "px";
       element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
       element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
       element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
@@ -1303,7 +1394,7 @@ export function startApplication(teacherRepository, updateService) {
     const previewRect = content.getBoundingClientRect();
     const previewBottomMm = [...content.querySelectorAll(".preview-header-card")].reduce((bottom, item) =>
       Math.max(bottom, (item.getBoundingClientRect().bottom - previewRect.top) * 25.4 / 96), 0);
-    content.style.minHeight = Math.max(42, previewBottomMm + 2) + "mm";
+    content.style.minHeight = Math.max(0, previewBottomMm + 2) + "mm";
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
