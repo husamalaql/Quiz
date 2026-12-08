@@ -818,7 +818,7 @@ export function startApplication(teacherRepository, updateService) {
             const colorInput = document.createElement("input");
             colorInput.type = "color";
             colorInput.value = cell.border.color;
-            colorInput.dataset.cell-border-color = columnIndex + ":" + rowIndex;
+            colorInput.dataset.cellBorderColor = columnIndex + ":" + rowIndex;
             borderColor.append(colorInput);
             borderSettings.append(borderToggle, borderColor);
             cellCard.append(borderSettings);
