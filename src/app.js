@@ -862,8 +862,9 @@ export function startApplication(teacherRepository, updateService) {
       };
       paperScroll.addEventListener("touchend", finishPinch, { passive: true });
       paperScroll.addEventListener("touchcancel", finishPinch, { passive: true });
+      let paperResizeObserver = null;
       if (typeof ResizeObserver !== "undefined") {
-        const paperResizeObserver = new ResizeObserver(fitPaperToWorkspace);
+        paperResizeObserver = new ResizeObserver(fitPaperToWorkspace);
         paperResizeObserver.observe(paperScroll);
       }
       requestAnimationFrame(fitPaperToWorkspace);
@@ -1049,8 +1050,11 @@ export function startApplication(teacherRepository, updateService) {
       function updateHeaderContentHeight() {
         headerContent.style.height = "auto";
         const areaRect = headerContent.getBoundingClientRect();
-        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) =>
-          Math.max(bottom, (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96), 0);
+        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) => {
+          const itemBottomMm = (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96;
+          const marginBottomMm = parseFloat(getComputedStyle(item).marginBottom) * 25.4 / 96 || 0;
+          return Math.max(bottom, itemBottomMm + marginBottomMm);
+        }, 0);
         const naturalHeightMm = headerContent.scrollHeight * 25.4 / 96;
         headerContent.style.height = Math.max(contentBottomMm, naturalHeightMm) + "mm";
       }
@@ -1291,7 +1295,10 @@ export function startApplication(teacherRepository, updateService) {
           showToast("تعذر حفظ الترويسة.", "error");
         }
       });
-      const returnToEditor = () => renderTemplateEditor(templateData);
+      const returnToEditor = () => {
+        paperResizeObserver?.disconnect();
+        renderTemplateEditor(templateData);
+      };
       attachPageBackListener(returnToEditor);
       document.getElementById("start-header-back").addEventListener("click", returnToEditor);
     }
