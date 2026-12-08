@@ -498,7 +498,23 @@ export function startApplication(teacherRepository, updateService) {
                 side, savedCell.textMargins?.[side] === undefined
                   ? (value.textMargins?.[side] === undefined ? defaults.textMargins[side] : Math.max(0, Math.min(100, Number(value.textMargins[side]) || 0)))
                   : Math.max(0, Math.min(100, Number(savedCell.textMargins[side]) || 0))
-              ]))
+              ])),
+              textStyle: {
+                fontFamily: ["Arial", "Tahoma", "Amiri", "Cairo", "Traditional Arabic", "Times New Roman"].includes(savedCell.textStyle?.fontFamily) ? savedCell.textStyle.fontFamily : "Arial",
+                color: /^#[0-9a-f]{6}$/i.test(savedCell.textStyle?.color || "") ? savedCell.textStyle.color : "#202b3c",
+                backgroundColor: /^#[0-9a-f]{6}$/i.test(savedCell.textStyle?.backgroundColor || "") ? savedCell.textStyle.backgroundColor : "#ffffff",
+                textBackground: /^#[0-9a-f]{6}$/i.test(savedCell.textStyle?.textBackground || "") ? savedCell.textStyle.textBackground : "#ffffff",
+                bold: Boolean(savedCell.textStyle?.bold || Number(savedCell.typography?.fontWeight) >= 600),
+                italic: Boolean(savedCell.textStyle?.italic), underline: Boolean(savedCell.textStyle?.underline),
+                lineThrough: Boolean(savedCell.textStyle?.lineThrough),
+                textAlign: ["right", "center", "left", "justify"].includes(savedCell.textStyle?.textAlign) ? savedCell.textStyle.textAlign : "right",
+                direction: savedCell.textStyle?.direction === "ltr" ? "ltr" : "rtl"
+              },
+              border: {
+                enabled: savedCell.border?.enabled !== false,
+                color: /^#[0-9a-f]{6}$/i.test(savedCell.border?.color || "") ? savedCell.border.color : "#9aa8ba",
+                width: [1, 2, 3, 4].includes(Number(savedCell.border?.width)) ? Number(savedCell.border.width) : 1
+              }
             };
           })
         };
@@ -667,93 +683,114 @@ export function startApplication(teacherRepository, updateService) {
       const headerData = normalizeStartHeader(templateData.startHeader);
       templateData.startHeader = headerData;
       let selectedCell = { column: 0, row: 0 };
+      const paperWidthMm = ({ A3: 297, A4: 210, A5: 148 })[templateData.paperSize] || 210;
       app.className = "template-start-header-page";
       app.innerHTML = [
-        '<header class="settings-toolbar">',
-        '<button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ الترويسة" title="حفظ الترويسة">',
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>',
-        '</button><h1>تحرير ترويسة البداية</h1>',
-        '<button class="dashboard-toolbar-button" id="start-header-back" type="button" aria-label="العودة" title="العودة">',
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>',
-        '</button></header>',
-        '<nav class="start-header-ribbon" aria-label="أدوات تحرير الترويسة">',
-        '<section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
-        '<label class="start-header-tool-field">الأعمدة<input id="start-header-column-count" type="number" min="1" max="8" step="1"></label>',
-        '<label class="start-header-tool-field">صفوف العمود<input id="start-header-row-count" type="number" min="1" max="8" step="1"></label>',
-        '</div><span class="start-header-ribbon-caption">تخطيط</span></section>',
-        '<section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
-        '<label class="start-header-tool-field">حجم الخط<input id="start-header-font-size" type="number" min="6" max="96" step="1"></label>',
-        '<label class="start-header-tool-field">السماكة<select id="start-header-font-weight"><option value="400">عادي</option><option value="500">متوسط</option><option value="600">شبه عريض</option><option value="700">عريض</option><option value="800">عريض جداً</option></select></label>',
-        '<label class="start-header-tool-field">تباعد الأسطر<input id="start-header-line-height" type="number" min="0.8" max="3" step="0.1"></label>',
-        '</div><span class="start-header-ribbon-caption">خط</span></section>',
-        '<section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
-        '<label class="start-header-tool-field">علوي<input data-text-margin="top" type="number" min="0" max="100" step="1"></label>',
-        '<label class="start-header-tool-field">سفلي<input data-text-margin="bottom" type="number" min="0" max="100" step="1"></label>',
-        '<label class="start-header-tool-field">أيمن<input data-text-margin="right" type="number" min="0" max="100" step="1"></label>',
-        '<label class="start-header-tool-field">أيسر<input data-text-margin="left" type="number" min="0" max="100" step="1"></label>',
-        '</div><span class="start-header-ribbon-caption">هوامش الخلية (ملم)</span></section>',
-        '<section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
-        '<label class="start-header-tool-check"><input id="start-header-border-enabled" type="checkbox"> الحدود</label>',
-        '<label class="start-header-tool-color">لون الحدود<input id="start-header-border-color" type="color"></label>',
-        '<button class="start-header-tool-button" id="start-header-image-button" type="button">إدراج صورة</button>',
-        '<button class="start-header-tool-button" id="start-header-text-button" type="button">تحرير كنص</button>',
-        '<input id="start-header-image-input" type="file" accept="image/*" hidden>',
-        '</div><span class="start-header-ribbon-caption">خلية</span></section>',
-        '</nav>',
-        '<main class="start-header-workspace">',
-        '<div class="start-header-paper-wrap"><div class="start-header-paper" id="start-header-paper" aria-label="ورقة الترويسة"></div></div>',
-        '<p class="start-header-selection-hint" id="start-header-selection-hint">حدد خلية من الورقة لتعديل محتواها وتنسيقها.</p>',
-        '</main>'
+        '<header class="settings-toolbar"><button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ الترويسة" title="حفظ الترويسة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg></button><h1>تحرير ترويسة البداية</h1><button class="dashboard-toolbar-button" id="start-header-back" type="button" aria-label="العودة" title="العودة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg></button></header>',
+        '<nav class="start-header-ribbon" aria-label="شريط أدوات تحرير الترويسة"><div class="start-header-tabs" role="tablist">',
+        '<button type="button" class="start-header-tab is-active" data-ribbon-tab="home" role="tab" aria-selected="true">الصفحة الرئيسية</button><button type="button" class="start-header-tab" data-ribbon-tab="insert" role="tab" aria-selected="false">إدراج</button><button type="button" class="start-header-tab" data-ribbon-tab="layout" role="tab" aria-selected="false">تخطيط</button><button type="button" class="start-header-tab" data-ribbon-tab="borders" role="tab" aria-selected="false">حدود وتظليل</button></div>',
+        '<div class="start-header-tab-panel" data-ribbon-panel="home"><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
+        '<label class="start-header-tool-field">نوع الخط<select id="start-header-font-family"><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Amiri">Amiri</option><option value="Cairo">Cairo</option><option value="Traditional Arabic">Traditional Arabic</option><option value="Times New Roman">Times New Roman</option></select></label><label class="start-header-tool-field">حجم الخط<input id="start-header-font-size" type="number" min="6" max="96"></label>',
+        '<div class="start-header-format-buttons"><button type="button" data-format="bold" title="عريض"><b>غ</b></button><button type="button" data-format="italic" title="مائل"><i>غ</i></button><button type="button" data-format="underline" title="تحته خط"><u>غ</u></button><button type="button" data-format="lineThrough" title="يتوسطه خط"><s>غ</s></button></div><label class="start-header-tool-color">لون الخط<input id="start-header-text-color" type="color"></label><label class="start-header-tool-color">تمييز النص<input id="start-header-text-background" type="color"></label>',
+        '</div><span class="start-header-ribbon-caption">خط</span></section><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
+        '<div class="start-header-format-buttons start-header-align-buttons"><button type="button" data-align="right" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-align="center" title="توسيط">☷<small>وسط</small></button><button type="button" data-align="left" title="محاذاة لليسار">☰<small>يسار</small></button><button type="button" data-align="justify" title="ضبط">▤<small>ضبط</small></button></div><label class="start-header-tool-field">اتجاه النص<select id="start-header-text-direction"><option value="rtl">من اليمين</option><option value="ltr">من اليسار</option></select></label><label class="start-header-tool-field">تباعد الأسطر<select id="start-header-line-height"><option value="1">مفرد</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">مزدوج</option><option value="2.5">2.5</option></select></label>',
+        '</div><span class="start-header-ribbon-caption">فقرة</span></section></div>',
+        '<div class="start-header-tab-panel" data-ribbon-panel="insert" hidden><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><button class="start-header-tool-button" id="start-header-image-button" type="button">إدراج صورة</button><button class="start-header-tool-button" id="start-header-text-button" type="button">تحويل إلى نص</button><input id="start-header-image-input" type="file" accept="image/*" hidden></div><span class="start-header-ribbon-caption">صور ومحتوى</span></section><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><label class="start-header-tool-field">عدد الأعمدة<input id="start-header-column-count" type="number" min="1" max="8"></label><label class="start-header-tool-field">صفوف العمود<input id="start-header-row-count" type="number" min="1" max="8"></label></div><span class="start-header-ribbon-caption">جدول الترويسة</span></section></div>',
+        '<div class="start-header-tab-panel" data-ribbon-panel="layout" hidden><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><label class="start-header-tool-field">علوي (ملم)<input data-text-margin="top" type="number" min="0" max="100"></label><label class="start-header-tool-field">سفلي (ملم)<input data-text-margin="bottom" type="number" min="0" max="100"></label><label class="start-header-tool-field">أيمن (ملم)<input data-text-margin="right" type="number" min="0" max="100"></label><label class="start-header-tool-field">أيسر (ملم)<input data-text-margin="left" type="number" min="0" max="100"></label></div><span class="start-header-ribbon-caption">هوامش الخلية</span></section></div>',
+        '<div class="start-header-tab-panel" data-ribbon-panel="borders" hidden><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><label class="start-header-tool-check"><input id="start-header-border-enabled" type="checkbox"> إظهار الحدود</label><label class="start-header-tool-color">لون الحدود<input id="start-header-border-color" type="color"></label><label class="start-header-tool-field">سماكة الحدود<select id="start-header-border-width"><option value="1">رفيع</option><option value="2">متوسط</option><option value="3">عريض</option><option value="4">سميك</option></select></label><label class="start-header-tool-color">تظليل الخلية<input id="start-header-cell-background" type="color"></label></div><span class="start-header-ribbon-caption">حدود وتظليل الخلية</span></section></div></nav>',
+        '<main class="start-header-workspace"><div class="start-header-paper-scroll"><div class="start-header-paper" id="start-header-paper" aria-label="ورقة الترويسة"></div></div><p class="start-header-selection-hint" id="start-header-selection-hint">حدد خلية من الورقة لتعديل محتواها وتنسيقها.</p></main>'
       ].join("");
 
       const paper = document.getElementById("start-header-paper");
       const columnCountInput = document.getElementById("start-header-column-count");
       const rowCountInput = document.getElementById("start-header-row-count");
+      const fontFamilyInput = document.getElementById("start-header-font-family");
       const fontSizeInput = document.getElementById("start-header-font-size");
-      const fontWeightInput = document.getElementById("start-header-font-weight");
+      const textColorInput = document.getElementById("start-header-text-color");
+      const textBackgroundInput = document.getElementById("start-header-text-background");
+      const textDirectionInput = document.getElementById("start-header-text-direction");
       const lineHeightInput = document.getElementById("start-header-line-height");
       const borderEnabledInput = document.getElementById("start-header-border-enabled");
       const borderColorInput = document.getElementById("start-header-border-color");
+      const borderWidthInput = document.getElementById("start-header-border-width");
+      const cellBackgroundInput = document.getElementById("start-header-cell-background");
       const imageInput = document.getElementById("start-header-image-input");
       const marginInputs = [...app.querySelectorAll("[data-text-margin]")];
 
-      /* يضمن وجود تنسيق مستقل لكل خلية مع الاستفادة من إعدادات الإصدارات السابقة. */
+      /* يجهز خصائص تنسيق الخلية مع دعم بيانات القوالب القديمة. */
       function getCellStyle(cell) {
         if (!cell.typography) cell.typography = { ...headerData.typography };
         if (!cell.textMargins) cell.textMargins = { ...headerData.textMargins };
+        if (!cell.textStyle) cell.textStyle = {
+          fontFamily: "Arial", color: "#202b3c", backgroundColor: "#ffffff", textBackground: "#ffffff",
+          bold: Number(cell.typography.fontWeight) >= 600, italic: false, underline: false,
+          lineThrough: false, textAlign: "right", direction: "rtl"
+        };
+        if (cell.border.width === undefined) cell.border.width = 1;
         return cell;
       }
-
-      function getSelectedCell() {
-        return headerData.columns[selectedCell.column]?.rows[selectedCell.row] || null;
+      function getSelectedCell() { return headerData.columns[selectedCell.column]?.rows[selectedCell.row] || null; }
+      function setTab(tab) {
+        app.querySelectorAll("[data-ribbon-tab]").forEach((button) => {
+          const active = button.dataset.ribbonTab === tab;
+          button.classList.toggle("is-active", active);
+          button.setAttribute("aria-selected", String(active));
+        });
+        app.querySelectorAll("[data-ribbon-panel]").forEach((panel) => { panel.hidden = panel.dataset.ribbonPanel !== tab; });
       }
 
-      /* يحدد الخلية النشطة ويزامن قيم شريط الأدوات معها. */
+      /* يزامن أدوات الشريط مع خصائص الخلية النشطة. */
       function selectCell(columnIndex, rowIndex) {
         selectedCell = { column: columnIndex, row: rowIndex };
         const cell = getCellStyle(getSelectedCell());
         if (!cell) return;
         columnCountInput.value = String(headerData.columnCount);
         rowCountInput.value = String(headerData.columns[columnIndex].rows.length);
+        fontFamilyInput.value = cell.textStyle.fontFamily;
         fontSizeInput.value = String(cell.typography.fontSize);
-        fontWeightInput.value = cell.typography.fontWeight;
+        textColorInput.value = cell.textStyle.color;
+        textBackgroundInput.value = cell.textStyle.textBackground || "#ffffff";
+        textDirectionInput.value = cell.textStyle.direction;
         lineHeightInput.value = String(cell.typography.lineHeight);
-        marginInputs.forEach((input) => {
-          input.value = String(cell.textMargins[input.dataset.textMargin] ?? 6);
-        });
+        marginInputs.forEach((input) => { input.value = String(cell.textMargins[input.dataset.textMargin] ?? 6); });
         borderEnabledInput.checked = cell.border.enabled;
         borderColorInput.value = cell.border.color;
-        paper.querySelectorAll(".start-header-sheet-cell").forEach((element) => {
-          element.classList.toggle("is-selected",
-            Number(element.dataset.column) === columnIndex && Number(element.dataset.row) === rowIndex);
-        });
-        document.getElementById("start-header-selection-hint").textContent =
-          "الخلية المحددة: العمود " + (columnIndex + 1) + "، الصف " + (rowIndex + 1);
+        borderWidthInput.value = String(cell.border.width || 1);
+        cellBackgroundInput.value = cell.textStyle.backgroundColor || "#ffffff";
+        paper.querySelectorAll(".start-header-sheet-cell").forEach((element) => element.classList.toggle("is-selected",
+          Number(element.dataset.column) === columnIndex && Number(element.dataset.row) === rowIndex));
+        app.querySelectorAll("[data-format]").forEach((button) => button.classList.toggle("is-pressed", Boolean(cell.textStyle[button.dataset.format])));
+        app.querySelectorAll("[data-align]").forEach((button) => button.classList.toggle("is-pressed", cell.textStyle.textAlign === button.dataset.align));
+        document.getElementById("start-header-selection-hint").textContent = "الخلية المحددة: العمود " + (columnIndex + 1) + "، الصف " + (rowIndex + 1);
       }
 
-      /* يرسم شبكة الخلايا على هيئة ورقة فعلية قابلة للتحديد والكتابة. */
+      /* يطبق الخط والفقرة والهوامش والحدود على الخلية. */
+      function applyCellPresentation(cell, cellElement, editor) {
+        cellElement.style.border = cell.border.enabled ? cell.border.width + "px solid " + cell.border.color : "1px solid transparent";
+        cellElement.style.backgroundColor = cell.textStyle.backgroundColor || "#ffffff";
+        cellElement.style.padding = [cell.textMargins.top, cell.textMargins.right, cell.textMargins.bottom, cell.textMargins.left]
+          .map((value) => value * 96 / 25.4 + "px").join(" ");
+        if (!editor) return;
+        editor.style.fontFamily = cell.textStyle.fontFamily;
+        editor.style.fontSize = cell.typography.fontSize + "px";
+        editor.style.fontWeight = cell.textStyle.bold ? "700" : "400";
+        editor.style.fontStyle = cell.textStyle.italic ? "italic" : "normal";
+        editor.style.textDecoration = [cell.textStyle.underline ? "underline" : "", cell.textStyle.lineThrough ? "line-through" : ""].filter(Boolean).join(" ") || "none";
+        editor.style.color = cell.textStyle.color;
+        editor.style.backgroundColor = cell.textStyle.textBackground || "transparent";
+        editor.style.textAlign = cell.textStyle.textAlign;
+        editor.style.direction = cell.textStyle.direction;
+        editor.style.lineHeight = String(cell.typography.lineHeight);
+      }
+      /* يجعل ارتفاع محرر النص تلقائياً وفق النص المكتوب. */
+      function resizeEditor(editor) {
+        editor.style.height = "auto";
+        editor.style.height = Math.max(editor.scrollHeight, 24) + "px";
+      }
       function renderSheet() {
         paper.replaceChildren();
+        paper.style.width = paperWidthMm + "mm";
+        paper.style.minWidth = paperWidthMm + "mm";
         paper.style.gridTemplateColumns = "repeat(" + headerData.columnCount + ", minmax(0, 1fr))";
         headerData.columns.forEach((column, columnIndex) => {
           const columnElement = document.createElement("div");
@@ -764,11 +801,7 @@ export function startApplication(teacherRepository, updateService) {
             cellElement.className = "start-header-sheet-cell";
             cellElement.dataset.column = String(columnIndex);
             cellElement.dataset.row = String(rowIndex);
-            cellElement.style.border = cell.border.enabled ? "1px solid " + cell.border.color : "1px solid transparent";
-            cellElement.style.padding = [
-              cell.textMargins.top, cell.textMargins.right,
-              cell.textMargins.bottom, cell.textMargins.left
-            ].map((value) => value * 96 / 25.4 + "px").join(" ");
+            let editor = null;
             if (cell.type === "image" && cell.imageDataUrl) {
               const image = document.createElement("img");
               image.className = "start-header-sheet-image";
@@ -776,62 +809,52 @@ export function startApplication(teacherRepository, updateService) {
               image.alt = "صورة الخلية";
               cellElement.append(image);
             } else {
-              const editor = document.createElement("textarea");
+              editor = document.createElement("div");
               editor.className = "start-header-sheet-text";
-              editor.placeholder = "اكتب هنا";
-              editor.value = cell.text;
+              editor.contentEditable = "true";
+              editor.setAttribute("role", "textbox");
+              editor.setAttribute("aria-multiline", "true");
               editor.setAttribute("aria-label", "محتوى العمود " + (columnIndex + 1) + " الصف " + (rowIndex + 1));
-              editor.style.fontSize = cell.typography.fontSize + "px";
-              editor.style.fontWeight = cell.typography.fontWeight;
-              editor.style.lineHeight = String(cell.typography.lineHeight);
+              editor.textContent = cell.text;
+              editor.dataset.placeholder = "اكتب هنا";
               editor.addEventListener("focus", () => selectCell(columnIndex, rowIndex));
-              editor.addEventListener("input", () => { cell.text = editor.value; });
+              editor.addEventListener("input", () => { cell.text = editor.innerText.replace(/\n$/, ""); resizeEditor(editor); });
               cellElement.append(editor);
             }
+            applyCellPresentation(cell, cellElement, editor);
+            if (editor) requestAnimationFrame(() => resizeEditor(editor));
             cellElement.addEventListener("pointerdown", () => selectCell(columnIndex, rowIndex));
             columnElement.append(cellElement);
           });
           paper.append(columnElement);
         });
-        selectCell(
-          Math.min(selectedCell.column, headerData.columns.length - 1),
-          Math.min(selectedCell.row, headerData.columns[Math.min(selectedCell.column, headerData.columns.length - 1)].rows.length - 1)
-        );
+        selectCell(Math.min(selectedCell.column, headerData.columns.length - 1),
+          Math.min(selectedCell.row, headerData.columns[Math.min(selectedCell.column, headerData.columns.length - 1)].rows.length - 1));
       }
-
       function updateSelectedCellStyle() {
-        const cell = getSelectedCell();
-        if (!cell) return;
-        getCellStyle(cell);
-        const activeElement = paper.querySelector(
-          '.start-header-sheet-cell[data-column="' + selectedCell.column + '"][data-row="' + selectedCell.row + '"]'
-        );
-        if (!activeElement) return;
-        activeElement.style.border = cell.border.enabled ? "1px solid " + cell.border.color : "1px solid transparent";
-        activeElement.style.padding = [
-          cell.textMargins.top, cell.textMargins.right,
-          cell.textMargins.bottom, cell.textMargins.left
-        ].map((value) => value * 96 / 25.4 + "px").join(" ");
-        const editor = activeElement.querySelector(".start-header-sheet-text");
-        if (editor) {
-          editor.style.fontSize = cell.typography.fontSize + "px";
-          editor.style.fontWeight = cell.typography.fontWeight;
-          editor.style.lineHeight = String(cell.typography.lineHeight);
-        }
+        const cell = getCellStyle(getSelectedCell());
+        const active = paper.querySelector('.start-header-sheet-cell[data-column="' + selectedCell.column + '"][data-row="' + selectedCell.row + '"]');
+        if (cell && active) applyCellPresentation(cell, active, active.querySelector(".start-header-sheet-text"));
+      }
+      function updateTextStyle(property, value) {
+        getCellStyle(getSelectedCell()).textStyle[property] = value;
+        updateSelectedCellStyle();
+        selectCell(selectedCell.column, selectedCell.row);
       }
 
-      columnCountInput.value = String(headerData.columnCount);
-      renderSheet();
-
+      app.querySelectorAll("[data-ribbon-tab]").forEach((button) => button.addEventListener("click", () => setTab(button.dataset.ribbonTab)));
+      app.querySelectorAll("[data-format]").forEach((button) => button.addEventListener("click", () => {
+        const style = getCellStyle(getSelectedCell()).textStyle;
+        updateTextStyle(button.dataset.format, !style[button.dataset.format]);
+      }));
+      app.querySelectorAll("[data-align]").forEach((button) => button.addEventListener("click", () => updateTextStyle("textAlign", button.dataset.align)));
       columnCountInput.addEventListener("change", () => {
         const count = Math.max(1, Math.min(8, Number(columnCountInput.value) || 1));
-        headerData.columns = Array.from({ length: count }, (_, index) =>
-          headerData.columns[index] || { rows: [createStartHeaderCell()] });
+        headerData.columns = Array.from({ length: count }, (_, index) => headerData.columns[index] || { rows: [createStartHeaderCell()] });
         headerData.columnCount = count;
         selectedCell.column = Math.min(selectedCell.column, count - 1);
         renderSheet();
       });
-
       rowCountInput.addEventListener("change", () => {
         const column = headerData.columns[selectedCell.column];
         const count = Math.max(1, Math.min(8, Number(rowCountInput.value) || 1));
@@ -839,49 +862,36 @@ export function startApplication(teacherRepository, updateService) {
         selectedCell.row = Math.min(selectedCell.row, count - 1);
         renderSheet();
       });
-
+      fontFamilyInput.addEventListener("change", () => updateTextStyle("fontFamily", fontFamilyInput.value));
       fontSizeInput.addEventListener("change", () => {
         const cell = getCellStyle(getSelectedCell());
         cell.typography.fontSize = Math.max(6, Math.min(96, Number(fontSizeInput.value) || 14));
         fontSizeInput.value = String(cell.typography.fontSize);
         updateSelectedCellStyle();
       });
-      fontWeightInput.addEventListener("change", () => {
-        getCellStyle(getSelectedCell()).typography.fontWeight = fontWeightInput.value;
-        updateSelectedCellStyle();
-      });
+      textColorInput.addEventListener("input", () => updateTextStyle("color", textColorInput.value));
+      textBackgroundInput.addEventListener("input", () => updateTextStyle("textBackground", textBackgroundInput.value));
+      textDirectionInput.addEventListener("change", () => updateTextStyle("direction", textDirectionInput.value));
       lineHeightInput.addEventListener("change", () => {
         const cell = getCellStyle(getSelectedCell());
         cell.typography.lineHeight = Math.max(0.8, Math.min(3, Number(lineHeightInput.value) || 1.4));
-        lineHeightInput.value = String(cell.typography.lineHeight);
         updateSelectedCellStyle();
       });
       marginInputs.forEach((input) => input.addEventListener("change", () => {
         const cell = getCellStyle(getSelectedCell());
         const side = input.dataset.textMargin;
         cell.textMargins[side] = Math.max(0, Math.min(100, Number(input.value) || 0));
-        input.value = String(cell.textMargins[side]);
         updateSelectedCellStyle();
       }));
-
-      borderEnabledInput.addEventListener("change", () => {
-        getSelectedCell().border.enabled = borderEnabledInput.checked;
-        updateSelectedCellStyle();
-      });
-      borderColorInput.addEventListener("input", () => {
-        getSelectedCell().border.color = borderColorInput.value;
-        updateSelectedCellStyle();
-      });
-
+      borderEnabledInput.addEventListener("change", () => { getSelectedCell().border.enabled = borderEnabledInput.checked; updateSelectedCellStyle(); });
+      borderColorInput.addEventListener("input", () => { getSelectedCell().border.color = borderColorInput.value; updateSelectedCellStyle(); });
+      borderWidthInput.addEventListener("change", () => { getSelectedCell().border.width = Number(borderWidthInput.value) || 1; updateSelectedCellStyle(); });
+      cellBackgroundInput.addEventListener("input", () => updateTextStyle("backgroundColor", cellBackgroundInput.value));
       document.getElementById("start-header-image-button").addEventListener("click", () => imageInput.click());
       imageInput.addEventListener("change", () => {
         const file = imageInput.files?.[0];
         if (!file) return;
-        if (!file.type.startsWith("image/")) {
-          showToast("اختر ملف صورة صالحاً.", "warning");
-          imageInput.value = "";
-          return;
-        }
+        if (!file.type.startsWith("image/")) { showToast("اختر ملف صورة صالحاً.", "warning"); imageInput.value = ""; return; }
         const reader = new FileReader();
         reader.onload = () => {
           const cell = getSelectedCell();
@@ -893,24 +903,16 @@ export function startApplication(teacherRepository, updateService) {
         reader.onerror = () => showToast("تعذر قراءة الصورة المحددة.", "error");
         reader.readAsDataURL(file);
       });
-
       document.getElementById("start-header-text-button").addEventListener("click", () => {
         const cell = getSelectedCell();
         cell.type = "text";
         cell.imageDataUrl = "";
         renderSheet();
-        const editor = paper.querySelector(
-          '.start-header-sheet-cell[data-column="' + selectedCell.column + '"][data-row="' + selectedCell.row + '"] .start-header-sheet-text'
-        );
-        editor?.focus();
+        paper.querySelector('.start-header-sheet-cell[data-column="' + selectedCell.column + '"][data-row="' + selectedCell.row + '"] .start-header-sheet-text')?.focus();
       });
-
-      /* يحفظ إعدادات الترويسة ومحتوى كل خلية في مخزن القالب الحالي. */
+      /* يحفظ محتوى الخلايا وتنسيقاتها في سجل القالب الحالي. */
       document.getElementById("start-header-save").addEventListener("click", async () => {
-        if (!templateData.id || !templateData.name?.trim()) {
-          showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning");
-          return;
-        }
+        if (!templateData.id || !templateData.name?.trim()) { showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning"); return; }
         templateData.startHeader = headerData;
         try {
           await teacherRepository.saveTemplate(templateData);
@@ -920,7 +922,6 @@ export function startApplication(teacherRepository, updateService) {
           showToast("تعذر حفظ ترويسة البداية.", "error");
         }
       });
-
       const returnToEditor = () => renderTemplateEditor(templateData);
       attachPageBackListener(returnToEditor);
       document.getElementById("start-header-back").addEventListener("click", returnToEditor);
