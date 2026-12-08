@@ -39,6 +39,14 @@ export function showCustomDialog({ title, message = "", body, type = "info", act
   const actionsElement = document.createElement("div");
   actionsElement.className = "stock-message-actions";
 
+  // ينقل حاوية الإشعارات إلى طبقة النافذة لتظهر فوق التمويه، ثم يعيدها إلى موضعها بعد الإغلاق.
+  const toastRoot = document.getElementById("toast-root");
+  const toastPlaceholder = toastRoot ? document.createComment("toast-root-placeholder") : null;
+  if (toastRoot) {
+    toastRoot.before(toastPlaceholder);
+    dialog.append(toastRoot);
+  }
+
   let resolveResult;
   let settled = false;
   const result = new Promise((resolve) => { resolveResult = resolve; });
@@ -47,6 +55,13 @@ export function showCustomDialog({ title, message = "", body, type = "info", act
     if (settled) return;
     settled = true;
     if (dialog.open) dialog.close();
+    if (toastRoot) {
+      if (toastPlaceholder?.parentNode) {
+        toastPlaceholder.replaceWith(toastRoot);
+      } else if (dialog.contains(toastRoot)) {
+        document.body.append(toastRoot);
+      }
+    }
     dialog.remove();
     root.hidden = true;
     resolveResult(value);
