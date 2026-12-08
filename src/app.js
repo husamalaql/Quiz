@@ -866,7 +866,6 @@ export function startApplication(teacherRepository, updateService) {
         const paperResizeObserver = new ResizeObserver(fitPaperToWorkspace);
         paperResizeObserver.observe(paperScroll);
       }
-      window.addEventListener("resize", fitPaperToWorkspace);
       requestAnimationFrame(fitPaperToWorkspace);
 
       const panel = document.getElementById("card-tool-panel");
@@ -1046,6 +1045,16 @@ export function startApplication(teacherRepository, updateService) {
         renderCards();
         renderToolPanel();
       }
+      /* يحسب ارتفاع مساحة الترويسة من الحدود الفعلية للبطاقات ومحتواها. */
+      function updateHeaderContentHeight() {
+        headerContent.style.height = "auto";
+        const areaRect = headerContent.getBoundingClientRect();
+        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) =>
+          Math.max(bottom, (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96), 0);
+        const naturalHeightMm = headerContent.scrollHeight * 25.4 / 96;
+        headerContent.style.height = Math.max(contentBottomMm, naturalHeightMm) + "mm";
+      }
+
       function renderCards() {
         headerContent.innerHTML = "";
         headerContent.style.minHeight = "0";
@@ -1132,13 +1141,17 @@ export function startApplication(teacherRepository, updateService) {
           content.setAttribute("aria-multiline","true");
           content.setAttribute("data-placeholder","اكتب محتوى البطاقة");
           content.textContent = card.text;
-          content.addEventListener("input", () => { card.text = content.innerText; });
+          content.addEventListener("input", () => {
+            card.text = content.innerText;
+            updateHeaderContentHeight();
+          });
           element.append(content);
           if (card.contentImageDataUrl) {
             const image = document.createElement("img");
             image.className = "header-design-card-content-image";
             image.src = card.contentImageDataUrl;
             image.alt = "";
+            image.addEventListener("load", updateHeaderContentHeight, { once: true });
             element.append(image);
           }
           element.addEventListener("click", () => {
@@ -1182,11 +1195,7 @@ export function startApplication(teacherRepository, updateService) {
           empty.textContent = "أضف بطاقة لبدء تصميم الترويسة.";
           headerContent.append(empty);
         }
-        const areaRect = headerContent.getBoundingClientRect();
-        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) =>
-          Math.max(bottom, (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96), 0);
-        const naturalHeightMm = headerContent.scrollHeight * 25.4 / 96;
-        headerContent.style.height = Math.max(contentBottomMm, naturalHeightMm) + "mm";
+        updateHeaderContentHeight();
       }
       app.querySelectorAll("[data-card-tool]").forEach((button) => button.addEventListener("click", () => {
         const action = button.dataset.cardTool;
