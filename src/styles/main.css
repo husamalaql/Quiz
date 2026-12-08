@@ -142,23 +142,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 @media (max-height: 620px) { .education-form { max-height: 48dvh; gap: 12px; } .education-logo-picker { width: 88px; height: 88px; } }
 
 
-/* يضع مؤشر مدة الإشعار خارج حدوده ويديره حول المحيط دون إظهار مسار ثابت. */
+/* يضبط موضع الإشعار أعلى الشاشة مع الحفاظ على عرضه الكامل. */
 .toast-root { inset: 6px 6px auto !important; align-items: stretch !important; gap: 0 !important; }
-.toast-shell { position: relative; isolation: isolate; width: 100%; }
-.toast-shell::before {
-  content: "";
-  position: absolute;
-  z-index: 2;
-  inset: -3px;
-  padding: 2px;
-  border-radius: 15px;
-  background: conic-gradient(from 0deg, transparent 0deg 332deg, #fff 332deg 360deg);
-  pointer-events: none;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: toast-orbit 5s linear forwards;
-}
-.toast { position: relative; z-index: 1; box-sizing: border-box; width: 100% !important; max-width: none !important; overflow: hidden; }
-@keyframes toast-orbit { to { transform: rotate(1turn); } }
+.toast { box-sizing: border-box; width: 100% !important; max-width: none !important; }
 @media (max-width: 420px) { .toast-root { inset-inline: 6px !important; } }
