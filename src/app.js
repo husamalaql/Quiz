@@ -20,7 +20,7 @@ export function startApplication(teacherRepository, updateService) {
   let settingsBackListenerToken = 0;
 
   /* يزيل مستمع زر الرجوع عند مغادرة صفحة الإعدادات. */
-  function clearSettingsBackListener() {
+  function clearPageBackListener() {
     settingsBackListenerToken += 1;
     const listener = settingsBackListener;
     settingsBackListener = null;
@@ -32,7 +32,8 @@ export function startApplication(teacherRepository, updateService) {
   }
 
   /* يغلق زر الرجوع النافذة المفتوحة أولاً، ثم يعيد صفحة الإعدادات إلى لوحة التحكم. */
-  function attachSettingsBackListener() {
+  function attachPageBackListener(onBack) {
+    clearPageBackListener();
     if (Capacitor.getPlatform() !== "android") return;
     const listenerToken = ++settingsBackListenerToken;
     App.addListener("backButton", () => {
@@ -42,7 +43,7 @@ export function startApplication(teacherRepository, updateService) {
         activeDialog.dispatchEvent(new Event("cancel", { cancelable: true }));
         return;
       }
-      renderDashboard();
+      onBack();
     }).then((listener) => {
       if (listenerToken !== settingsBackListenerToken) {
         listener.remove().catch((error) => {
@@ -330,7 +331,7 @@ export function startApplication(teacherRepository, updateService) {
   }
 
   function renderDashboard() {
-    clearSettingsBackListener();
+    clearPageBackListener();
     app.className = "dashboard-page";
     app.innerHTML = `
       <header class="dashboard-toolbar" aria-label="شريط الأدوات الرئيسي">
@@ -367,6 +368,7 @@ export function startApplication(teacherRepository, updateService) {
         </button>
       </header>
       <main class="settings-content">
+        <button class="settings-action-button" id="manage-templates-button" type="button">إدارة القوالب</button>
         <button class="settings-action-button" id="education-details-button" type="button">بيانات جهة التعليم</button>
         <button class="settings-action-button" id="change-password-button" type="button">تعديل كلمة المرور</button>
         <section class="auth-update settings-update" aria-label="تحديث التطبيق">
@@ -374,8 +376,9 @@ export function startApplication(teacherRepository, updateService) {
           <p class="auth-version">الإصدار: ${packageInfo.version}</p>
         </section>
       </main>`;
-    attachSettingsBackListener();
+    attachPageBackListener(renderDashboard);
     document.getElementById("settings-back").addEventListener("click", renderDashboard);
+    document.getElementById("manage-templates-button").addEventListener("click", renderTemplateLibrary);
     document.getElementById("education-details-button").addEventListener("click", beginEducationDetails);
     document.getElementById("change-password-button").addEventListener("click", beginPasswordChange);
     const updateButton = document.getElementById("update-button");
@@ -391,6 +394,54 @@ export function startApplication(teacherRepository, updateService) {
     } catch {
       // يبقى رقم الإصدار المضمن في الحزمة عند تعذر قراءة معلومات Android.
     }
+  }
+
+  /* تعرض قوالب الاختبارات وتتيح الانتقال إلى إنشاء قالب جديد. */
+  function renderTemplateLibrary() {
+    app.className = "templates-page";
+    app.innerHTML = `
+      <header class="settings-toolbar">
+        <button class="dashboard-toolbar-button" id="template-add" type="button" aria-label="إضافة قالب" title="إضافة قالب">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+        </button>
+        <h1>قوالب الاختبارات</h1>
+        <button class="dashboard-toolbar-button" id="templates-back" type="button" aria-label="العودة" title="العودة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 6 9 12 15 18M9 12H21"/>
+          </svg>
+        </button>
+      </header>
+      <main class="templates-content">
+        <p class="templates-empty-state">لا توجد قوالب حتى الآن.</p>
+      </main>`;
+    attachPageBackListener(renderSettings);
+    document.getElementById("templates-back").addEventListener("click", renderSettings);
+    document.getElementById("template-add").addEventListener("click", renderTemplateEditor);
+  }
+
+  /* تعرض مساحة تحرير القالب مع أزرار الشريط العلوي الأساسية. */
+  function renderTemplateEditor() {
+    app.className = "template-editor-page";
+    app.innerHTML = `
+      <header class="settings-toolbar">
+        <button class="dashboard-toolbar-button" id="template-preview" type="button" aria-label="معاينة القالب" title="معاينة القالب">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/>
+            <circle cx="12" cy="12" r="2.7"/>
+          </svg>
+        </button>
+        <h1>تحرير قالب</h1>
+        <button class="dashboard-toolbar-button" id="template-editor-back" type="button" aria-label="العودة" title="العودة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 6 9 12 15 18M9 12H21"/>
+          </svg>
+        </button>
+      </header>
+      <main class="template-editor-content" aria-label="مساحة تحرير القالب"></main>`;
+    attachPageBackListener(renderTemplateLibrary);
+    document.getElementById("template-editor-back").addEventListener("click", renderTemplateLibrary);
   }
 
   /* يعرض بيانات جهة التعليم ويحفظها في قاعدة البيانات المحلية مع معاينة الشعار. */
