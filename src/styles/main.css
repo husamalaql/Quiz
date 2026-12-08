@@ -141,3 +141,12 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .toast-root { inset: 6px 6px auto !important; align-items: stretch !important; gap: 0 !important; }
 .toast { box-sizing: border-box; width: 100% !important; max-width: none !important; }
 @media (max-width: 420px) { .toast-root { inset-inline: 6px !important; } }
+
+
+/* ينسق صفحة عرض قوالب الاختبارات وحالة القائمة الفارغة. */
+.templates-page, .template-editor-page { min-height: 100vh; background: #f4f6fa; }
+.templates-content { width: min(calc(100% - 32px), 720px); margin: 24px auto; }
+.templates-empty-state { margin: 0; padding: 28px 16px; color: #738096; background: #fff; border: 1px solid #dce4ee; border-radius: 12px; font-size: 14px; text-align: center; }
+
+/* يهيئ مساحة صفحة تحرير القالب دون إضافة أدوات تحرير في هذه المرحلة. */
+.template-editor-content { min-height: calc(100vh - 56px); padding: 16px; }
