@@ -282,7 +282,7 @@ export function startApplication(teacherRepository, updateService) {
         showToast("تم تسجيل الدخول بنجاح.", "success");
         renderDashboard();
       } catch (error) {
-        showToast(error.message || "تعذر التحقق من البصمة.", "warning");
+        showToast("تعذر التحقق من البصمة. تحقق من إعدادات الجهاز وحاول مجدداً.", "warning");
       } finally {
         if (biometricButton.isConnected) biometricButton.disabled = false;
       }
@@ -316,7 +316,7 @@ export function startApplication(teacherRepository, updateService) {
       } catch (error) {
         pendingUpdate = false;
         setState("التحقق من التحديث", "checking");
-        showToast(error.message || "تعذر إكمال التحديث.", "error");
+        showToast("تعذر إكمال التحديث. حاول مرة أخرى.", "error");
       } finally {
         checkingUpdate = false;
         if (button.isConnected) button.disabled = false;
@@ -394,7 +394,7 @@ export function startApplication(teacherRepository, updateService) {
     try {
       details = await teacherRepository.getEducationDetails();
     } catch (error) {
-      showToast(error.message || "تعذر تحميل بيانات جهة التعليم.", "error");
+      showToast("تعذر تحميل بيانات جهة التعليم.", "error");
       return;
     }
 
@@ -506,7 +506,7 @@ export function startApplication(teacherRepository, updateService) {
               showToast("تم حفظ بيانات جهة التعليم.", "success");
               return true;
             } catch (error) {
-              showToast(error.message || "تعذر حفظ بيانات جهة التعليم.", "error");
+              showToast("تعذر حفظ بيانات جهة التعليم.", "error");
               return false;
             }
           }
@@ -596,7 +596,7 @@ export function startApplication(teacherRepository, updateService) {
               showToast("تم تغيير كلمة المرور بنجاح.", "success");
               return true;
             } catch (error) {
-              showToast(error.message || "تعذر حفظ كلمة المرور.", "error");
+              showToast("تعذر حفظ كلمة المرور.", "error");
               return false;
             }
           }
