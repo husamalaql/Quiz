@@ -502,7 +502,9 @@ export function startApplication(teacherRepository, updateService) {
           lineHeight: Math.max(0.8, Math.min(3, Number(value.typography?.lineHeight) || 1.4))
         },
         textMargins: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [
-          side, Math.max(0, Math.min(100, Number(value.textMargins?.[side]) || 0))
+          side, value.textMargins?.[side] === undefined
+            ? defaults.textMargins[side]
+            : Math.max(0, Math.min(100, Number(value.textMargins[side]) || 0))
         ]))
       };
     }
@@ -734,7 +736,11 @@ export function startApplication(teacherRepository, updateService) {
             contentPreview.style.fontSize = headerData.typography.fontSize + "px";
             contentPreview.style.fontWeight = headerData.typography.fontWeight;
             contentPreview.style.lineHeight = String(headerData.typography.lineHeight);
-            contentPreview.style.padding = headerData.textMargins.top + "px " + headerData.textMargins.right + "px " + headerData.textMargins.bottom + "px " + headerData.textMargins.left + "px";
+            const millimeterToPixel = 96 / 25.4;
+            contentPreview.style.padding = [
+              headerData.textMargins.top, headerData.textMargins.right,
+              headerData.textMargins.bottom, headerData.textMargins.left
+            ].map((value) => value * millimeterToPixel + "px").join(" ");
 
             if (cell.type === "image" && cell.imageDataUrl) {
               const image = document.createElement("img");
