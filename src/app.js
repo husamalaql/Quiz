@@ -621,9 +621,10 @@ export function startApplication(teacherRepository, updateService) {
     };
     const paper = paperSizes[template.paperSize] || paperSizes.A4;
     const margins = template.margins || {};
-    const horizontalPadding = ((Number(margins.right ?? 10) + Number(margins.left ?? 10)) / 2 / paper.width) * 100;
     const topPadding = (Number(margins.top ?? 10) / paper.width) * 100;
+    const rightPadding = (Number(margins.right ?? 10) / paper.width) * 100;
     const bottomPadding = (Number(margins.bottom ?? 10) / paper.width) * 100;
+    const leftPadding = (Number(margins.left ?? 10) / paper.width) * 100;
 
     app.className = "template-preview-page";
     app.innerHTML = `
@@ -642,11 +643,11 @@ export function startApplication(teacherRepository, updateService) {
     const sheet = document.getElementById("template-preview-sheet");
     sheet.style.maxWidth = `${paper.maxWidth}px`;
     sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
-    sheet.style.padding = `${topPadding}% ${horizontalPadding}% ${bottomPadding}%`;
+    sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
-}
+
   /* يعرض بيانات جهة التعليم ويحفظها في قاعدة البيانات المحلية مع معاينة الشعار. */
   async function beginEducationDetails() {
     let details;
