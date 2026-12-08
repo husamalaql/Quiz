@@ -150,3 +150,12 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 
 /* يهيئ مساحة صفحة تحرير القالب دون إضافة أدوات تحرير في هذه المرحلة. */
 .template-editor-content { min-height: calc(100vh - 56px); padding: 16px; }
+
+
+/* ينظم أزرار أقسام القالب وحقول بياناته داخل نافذة متناسقة قابلة للتمرير. */
+.template-editor-sections { display: grid; gap: 12px; width: min(100%, 560px); margin: 0 auto; }
+.template-data-form { display: grid; gap: 12px; max-height: min(58dvh, 440px); margin-top: 14px; padding: 2px 3px 5px; overflow-y: auto; overscroll-behavior: contain; }
+.template-field { display: grid; gap: 6px; min-width: 0; }
+.template-field-label { margin: 0; color: #43536a; font-size: 13px; font-weight: 700; }
+.template-field-control { width: 100%; min-height: 44px; padding: 9px 11px; color: #172033; background: #fff; border: 1.5px solid #aebdd1; border-radius: 10px; outline: 0; font: inherit; font-size: 14px; }
+.template-field-control:focus { border-color: #315efb; box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
