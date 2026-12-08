@@ -17,17 +17,12 @@ export function showCustomDialog({ title, message = "", body, type = "info", act
   const content = document.createElement("div");
   content.className = "stock-message-content";
 
-  const icon = document.createElement("div");
-  icon.className = "stock-message-icon";
-  icon.setAttribute("aria-hidden", "true");
-  icon.textContent = type === "danger" ? "×" : type === "success" ? "✓" : type === "warning" ? "!" : "i";
-
   const heading = document.createElement("h2");
   heading.id = "custom-dialog-title";
   heading.className = "stock-message-title";
   heading.textContent = String(title);
 
-  content.append(icon, heading);
+  content.append(heading);
   if (message) {
     const description = document.createElement("p");
     description.className = "stock-message-text";
