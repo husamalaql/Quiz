@@ -382,7 +382,7 @@ export function startApplication(teacherRepository, updateService) {
         <button class="settings-action-button" id="change-password-button" type="button">تعديل كلمة المرور</button>
         <section class="auth-update settings-update" aria-label="تحديث التطبيق">
           <button class="auth-update-button" id="update-button" data-state="checking" type="button">التحقق من التحديث</button>
-          <p class="auth-version">الإصدار: ${packageInfo.version}</p>
+          <p class="auth-version">الاصدار : ${packageInfo.version}</p>
         </section>
       </main>`;
     attachPageBackListener(renderDashboard);
@@ -399,7 +399,7 @@ export function startApplication(teacherRepository, updateService) {
     try {
       const version = await updateService.getCurrentVersion();
       const label = app.querySelector(".auth-version");
-      if (label?.isConnected) label.textContent = "الإصدار: " + version;
+      if (label?.isConnected) label.textContent = "الاصدار : " + version;
     } catch {
       // يبقى رقم الإصدار المضمن في الحزمة عند تعذر قراءة معلومات Android.
     }

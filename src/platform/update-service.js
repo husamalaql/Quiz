@@ -66,8 +66,13 @@ export function createUpdateService() {
 
   return {
     async getCurrentVersion() {
-      const info = await App.getInfo();
-      return info.version || "غير معروف";
+      try {
+        const manifest = await fetchOtaManifest();
+        return manifest.version;
+      } catch {
+        const info = await App.getInfo();
+        return info.version || "غير معروف";
+      }
     },
 
     async checkForUpdate() {
