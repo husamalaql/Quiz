@@ -26,7 +26,10 @@ export function showToast(message, type = "info", { shake = false } = {}) {
   text.className = "toast-message";
   text.textContent = String(message);
 
-  toast.append(icon, text);
+  const progress = document.createElement("span");
+  progress.className = "toast-progress";
+  progress.setAttribute("aria-hidden", "true");
+  toast.append(icon, text, progress);
   root.append(toast);
 
   // يتتبع السحب الأفقي لإغلاق الإشعار دون تعطيل التمرير العمودي.
@@ -67,6 +70,7 @@ export function showToast(message, type = "info", { shake = false } = {}) {
       toast.style.transition = "transform 180ms ease, opacity 180ms ease";
       toast.style.transform = `translateX(${deltaX > 0 ? "110%" : "-110%"})`;
       toast.style.opacity = "0";
+      window.clearTimeout(dismissalTimer);
       window.setTimeout(() => toast.remove(), 180);
       return;
     }
@@ -79,7 +83,7 @@ export function showToast(message, type = "info", { shake = false } = {}) {
   toast.addEventListener("pointerup", (event) => finishSwipe(event));
   toast.addEventListener("pointercancel", (event) => finishSwipe(event, true));
 
-  window.setTimeout(() => {
+  const dismissalTimer = window.setTimeout(() => {
     if (toast.isConnected) toast.remove();
   }, 5000);
 }
