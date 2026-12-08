@@ -52,7 +52,7 @@ jobs:
           const fs = require('fs');
           const packageVersion = require('./package.json').version;
           const baseParts = packageVersion.split('.').slice(0, 3);
-          if (baseParts.length !== 3 || baseParts.some(part => !/^[0-9]+$/.test(part))) {
+          if (packageVersion.split('.').length !== 3 || baseParts.length !== 3 || baseParts.some(part => !/^[0-9]+$/.test(part))) {
             throw new Error('package.json must use MAJOR.MINOR.PATCH');
           }
           const base = baseParts.join('.');
@@ -76,10 +76,10 @@ jobs:
           echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
           echo "asset_name=${ASSET_NAME}" >> "$GITHUB_OUTPUT"
           echo "checksum=${CHECKSUM}" >> "$GITHUB_OUTPUT"
-          APP_VERSION=$(node -e "const p=require('./package.json'); process.stdout.write(p.version)")
-          APP_BUILD=$(node -p "require('./apk-update-manifest.json').versionCode")
-          echo "min_app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
-          echo "min_app_build=${APP_BUILD}" >> "$GITHUB_OUTPUT"
+          MIN_APP_VERSION=$(node -e "const m=require('./apk-update-manifest.json'); if (!/^\d+\.\d+\.\d+$/.test(m.version || '')) throw new Error('Invalid APK version in apk-update-manifest.json'); process.stdout.write(m.version)")
+          MIN_APP_BUILD=$(node -e "const m=require('./apk-update-manifest.json'); if (!Number.isSafeInteger(Number(m.versionCode)) || Number(m.versionCode) < 1) throw new Error('Invalid APK versionCode in apk-update-manifest.json'); process.stdout.write(String(m.versionCode))")
+          echo "min_app_version=${MIN_APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "min_app_build=${MIN_APP_BUILD}" >> "$GITHUB_OUTPUT"
 
       - name: Upload versioned OTA bundle
         env:
