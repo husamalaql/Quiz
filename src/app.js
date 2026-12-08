@@ -810,7 +810,7 @@ export function startApplication(teacherRepository, updateService) {
             const borderCheckbox = document.createElement("input");
             borderCheckbox.type = "checkbox";
             borderCheckbox.checked = cell.border.enabled;
-            borderCheckbox.dataset.cell-border = columnIndex + ":" + rowIndex;
+            borderCheckbox.dataset.cellBorder = columnIndex + ":" + rowIndex;
             borderToggle.append(borderCheckbox, document.createTextNode("إظهار الحدود"));
             const borderColor = document.createElement("label");
             borderColor.className = "start-header-border-color";
