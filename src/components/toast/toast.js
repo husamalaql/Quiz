@@ -13,9 +13,6 @@ export function showToast(message, type = "info", { shake = false } = {}) {
   const safeType = Object.hasOwn(ICONS, type) ? type : "info";
   root.replaceChildren();
 
-  const shell = document.createElement("div");
-  shell.className = "toast-shell";
-
   const toast = document.createElement("div");
   toast.className = shake ? "toast toast-shake" : "toast";
   toast.dataset.type = safeType;
@@ -30,8 +27,7 @@ export function showToast(message, type = "info", { shake = false } = {}) {
   text.textContent = String(message);
 
   toast.append(icon, text);
-  shell.append(toast);
-  root.append(shell);
+  root.append(toast);
 
   // يتتبع السحب الأفقي لإغلاق الإشعار دون تعطيل التمرير العمودي.
   let startX = 0;
@@ -55,9 +51,9 @@ export function showToast(message, type = "info", { shake = false } = {}) {
 
     if (Math.abs(deltaX) <= Math.abs(deltaY) || Math.abs(deltaX) < 8) return;
 
-    shell.style.transition = "none";
-    shell.style.transform = `translateX(${deltaX}px)`;
-    shell.style.opacity = String(Math.max(0.35, 1 - Math.abs(deltaX) / toast.offsetWidth));
+    toast.style.transition = "none";
+    toast.style.transform = `translateX(${deltaX}px)`;
+    toast.style.opacity = String(Math.max(0.35, 1 - Math.abs(deltaX) / toast.offsetWidth));
   });
 
   const finishSwipe = (event, cancelled = false) => {
@@ -68,23 +64,23 @@ export function showToast(message, type = "info", { shake = false } = {}) {
     activePointerId = null;
 
     if (!cancelled && Math.abs(deltaX) >= threshold) {
-      shell.style.transition = "transform 180ms ease, opacity 180ms ease";
-      shell.style.transform = `translateX(${deltaX > 0 ? "110%" : "-110%"})`;
-      shell.style.opacity = "0";
+      toast.style.transition = "transform 180ms ease, opacity 180ms ease";
+      toast.style.transform = `translateX(${deltaX > 0 ? "110%" : "-110%"})`;
+      toast.style.opacity = "0";
       window.clearTimeout(dismissalTimer);
-      window.setTimeout(() => shell.remove(), 180);
+      window.setTimeout(() => toast.remove(), 180);
       return;
     }
 
-    shell.style.transition = "transform 180ms ease, opacity 180ms ease";
-    shell.style.transform = "";
-    shell.style.opacity = "";
+    toast.style.transition = "transform 180ms ease, opacity 180ms ease";
+    toast.style.transform = "";
+    toast.style.opacity = "";
   };
 
   toast.addEventListener("pointerup", (event) => finishSwipe(event));
   toast.addEventListener("pointercancel", (event) => finishSwipe(event, true));
 
   const dismissalTimer = window.setTimeout(() => {
-    if (shell.isConnected) shell.remove();
+    if (toast.isConnected) toast.remove();
   }, 5000);
 }
