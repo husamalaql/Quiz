@@ -819,9 +819,7 @@ export function startApplication(teacherRepository, updateService) {
       function updateToolbarColorIcon() {
         const button = app.querySelector('[data-card-tool="background"]');
         const card = selectedCard();
-        if (button) button.style.color = card
-          ? colorWithOpacity(card.backgroundColor, card.backgroundOpacity)
-          : "#46546a";
+        if (button) button.style.color = card ? card.backgroundColor : "#46546a";
       }
 
       function renderToolPanel() {
@@ -967,6 +965,53 @@ export function startApplication(teacherRepository, updateService) {
           element.className = "header-design-card" + (card.id === selectedCardId ? " is-selected" : "");
           element.dataset.cardId = card.id;
           element.draggable = true;
+          const moveHandle = document.createElement("button");
+          moveHandle.type = "button";
+          moveHandle.className = "header-card-move-handle";
+          moveHandle.title = "تحريك البطاقة";
+          moveHandle.setAttribute("aria-label", "تحريك البطاقة");
+          moveHandle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>';
+          moveHandle.addEventListener("pointerdown", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            selectedCardId = card.id;
+            paper.querySelectorAll(".header-design-card").forEach((item) =>
+              item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
+            renderToolPanel();
+            const areaRect = headerContent.getBoundingClientRect();
+            const cardRect = element.getBoundingClientRect();
+            const pixelsPerMm = paper.getBoundingClientRect().width / paperWidthMm;
+            const startX = (cardRect.left - areaRect.left) / pixelsPerMm;
+            const startY = (cardRect.top - areaRect.top) / pixelsPerMm;
+            const pointerX = event.clientX;
+            const pointerY = event.clientY;
+            const pointerId = event.pointerId;
+            moveHandle.setPointerCapture(pointerId);
+            const move = (moveEvent) => {
+              if (moveEvent.pointerId !== pointerId) return;
+              const maxX = Math.max(0, usableWidthMm - element.offsetWidth / pixelsPerMm);
+              card.position = {
+                x: Math.max(0, Math.min(maxX, Math.round((startX + (moveEvent.clientX - pointerX) / pixelsPerMm) * 10) / 10)),
+                y: Math.max(0, Math.min(420, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10))
+              };
+              element.style.position = "absolute";
+              element.style.left = card.position.x + "mm";
+              element.style.top = card.position.y + "mm";
+            };
+            const finish = (finishEvent) => {
+              if (finishEvent.pointerId !== pointerId) return;
+              moveHandle.removeEventListener("pointermove", move);
+              moveHandle.removeEventListener("pointerup", finish);
+              moveHandle.removeEventListener("pointercancel", finish);
+              if (moveHandle.hasPointerCapture(pointerId)) moveHandle.releasePointerCapture(pointerId);
+              renderCards();
+              renderToolPanel();
+            };
+            moveHandle.addEventListener("pointermove", move);
+            moveHandle.addEventListener("pointerup", finish);
+            moveHandle.addEventListener("pointercancel", finish);
+          });
+          element.append(moveHandle);
           element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
           if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
           element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
@@ -1011,7 +1056,12 @@ export function startApplication(teacherRepository, updateService) {
             paper.querySelectorAll(".header-design-card").forEach((item) => item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
             renderToolPanel();
           });
-          element.addEventListener("dragstart", (event) => { draggedCardId = card.id; event.dataTransfer.effectAllowed = "move"; });
+          element.addEventListener("dragstart", (event) => {
+            draggedCardId = card.id;
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", card.id);
+          });
+          element.addEventListener("dragend", () => { draggedCardId = null; });
           element.addEventListener("dragover", (event) => event.preventDefault());
           element.addEventListener("drop", (event) => {
             event.preventDefault();
