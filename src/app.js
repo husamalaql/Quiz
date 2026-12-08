@@ -396,8 +396,8 @@ export function startApplication(teacherRepository, updateService) {
     }
   }
 
-  /* تعرض قوالب الاختبارات وتتيح الانتقال إلى إنشاء قالب جديد. */
-  function renderTemplateLibrary() {
+  /* تعرض القوالب المحفوظة وتتيح إنشاء قالب أو فتحه للتحرير. */
+  async function renderTemplateLibrary() {
     app.className = "templates-page";
     app.innerHTML = `
       <header class="settings-toolbar">
@@ -413,17 +413,53 @@ export function startApplication(teacherRepository, updateService) {
           </svg>
         </button>
       </header>
-      <main class="templates-content">
-        <p class="templates-empty-state">لا توجد قوالب حتى الآن.</p>
+      <main class="templates-content" id="templates-list">
+        <p class="templates-empty-state">جارٍ تحميل القوالب...</p>
       </main>`;
     attachPageBackListener(renderSettings);
     document.getElementById("templates-back").addEventListener("click", renderSettings);
-    document.getElementById("template-add").addEventListener("click", renderTemplateEditor);
+    document.getElementById("template-add").addEventListener("click", () => renderTemplateEditor());
+
+    try {
+      const templates = await teacherRepository.getTemplates();
+      const list = document.getElementById("templates-list");
+      if (!list || app.className !== "templates-page") return;
+      list.replaceChildren();
+      if (!templates.length) {
+        const empty = document.createElement("p");
+        empty.className = "templates-empty-state";
+        empty.textContent = "لا توجد قوالب حتى الآن.";
+        list.append(empty);
+        return;
+      }
+      templates.forEach((template) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "template-card";
+        const name = document.createElement("strong");
+        name.className = "template-card-name";
+        name.textContent = template.name;
+        const details = document.createElement("span");
+        details.className = "template-card-details";
+        details.textContent = `حجم الورقة: ${template.paperSize}`;
+        card.append(name, details);
+        card.addEventListener("click", () => renderTemplateEditor(template));
+        list.append(card);
+      });
+    } catch (error) {
+      const list = document.getElementById("templates-list");
+      if (list) list.textContent = "تعذر تحميل القوالب المحفوظة.";
+      showToast("تعذر تحميل القوالب.", "error");
+    }
   }
 
-  /* تعرض أقسام إعداد القالب وتفتح واجهة كل قسم مع الاحتفاظ ببياناته أثناء التحرير. */
-  function renderTemplateEditor() {
-    const templateData = {
+  /* ينشئ قالباً جديداً أو يفتح بيانات قالب محفوظ مع الحفاظ على إعداداته. */
+  function renderTemplateEditor(savedTemplate = null) {
+    const templateData = savedTemplate ? {
+      ...savedTemplate,
+      margins: { top: "10", bottom: "10", right: "10", left: "10", ...(savedTemplate.margins || {}) }
+    } : {
+      id: null,
       name: "",
       paperSize: "A4",
       margins: { top: "10", bottom: "10", right: "10", left: "10" }
@@ -456,6 +492,7 @@ export function startApplication(teacherRepository, updateService) {
     attachPageBackListener(renderTemplateLibrary);
     document.getElementById("template-editor-back").addEventListener("click", renderTemplateLibrary);
     document.getElementById("template-data-button").addEventListener("click", openTemplateData);
+    document.getElementById("template-preview").addEventListener("click", () => renderTemplatePreview(templateData, renderTemplateEditor));
     app.querySelectorAll("[data-template-section]").forEach((button) => {
       button.addEventListener("click", () => openTemplateSection(button.dataset.templateSection));
     });
@@ -511,19 +548,30 @@ export function startApplication(teacherRepository, updateService) {
         actions: [
           {
             label: "حفظ", value: "save", type: "success",
-            onClick: () => {
+            onClick: async () => {
               if (!name.value.trim()) {
                 name.focus();
                 showToast("أدخل اسم القالب.", "warning");
                 return false;
               }
+              if (Object.values(margins).some((input) => input.value === "" || !Number.isFinite(Number(input.value)) || Number(input.value) < 0)) {
+                showToast("تحقق من قيم الهوامش.", "warning");
+                return false;
+              }
               templateData.name = name.value.trim();
               templateData.paperSize = size.value;
               Object.keys(margins).forEach((key) => {
-                templateData.margins[key] = margins[key].value;
+                templateData.margins[key] = String(Number(margins[key].value));
               });
-              showToast("تم حفظ بيانات القالب أثناء التحرير.", "success");
-              return true;
+              if (!templateData.id) templateData.id = crypto.randomUUID();
+              try {
+                await teacherRepository.saveTemplate(templateData);
+                showToast("تم حفظ القالب بنجاح.", "success");
+                return true;
+              } catch (error) {
+                showToast("تعذر حفظ القالب في التخزين.", "error");
+                return false;
+              }
             }
           },
           { label: "إغلاق", value: "close" }
@@ -542,7 +590,6 @@ export function startApplication(teacherRepository, updateService) {
       input.className = "template-field-control";
       input.type = type;
       input.value = value || "";
-      if (type === "number") input.inputMode = "decimal";
       wrapper.append(label, input);
       container.append(wrapper);
       return input;
@@ -565,6 +612,41 @@ export function startApplication(teacherRepository, updateService) {
     }
   }
 
+  /* تعرض ورقة فارغة بالمقاس والهوامش المسجلة للقالب المحدد. */
+  function renderTemplatePreview(template, onBack) {
+    const paperSizes = {
+      A3: { width: 297, height: 420, maxWidth: 1123 },
+      A4: { width: 210, height: 297, maxWidth: 794 },
+      A5: { width: 148, height: 210, maxWidth: 560 }
+    };
+    const paper = paperSizes[template.paperSize] || paperSizes.A4;
+    const margins = template.margins || {};
+    const horizontalPadding = ((Number(margins.right ?? 10) + Number(margins.left ?? 10)) / 2 / paper.width) * 100;
+    const topPadding = (Number(margins.top ?? 10) / paper.width) * 100;
+    const bottomPadding = (Number(margins.bottom ?? 10) / paper.width) * 100;
+
+    app.className = "template-preview-page";
+    app.innerHTML = `
+      <header class="settings-toolbar">
+        <span aria-hidden="true"></span>
+        <h1>معاينة الورقة</h1>
+        <button class="dashboard-toolbar-button" id="template-preview-back" type="button" aria-label="العودة" title="العودة">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 6 9 12 15 18M9 12H21"/>
+          </svg>
+        </button>
+      </header>
+      <main class="template-preview-content">
+        <div class="template-preview-sheet" id="template-preview-sheet" aria-label="ورقة اختبار فارغة"></div>
+      </main>`;
+    const sheet = document.getElementById("template-preview-sheet");
+    sheet.style.maxWidth = `${paper.maxWidth}px`;
+    sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
+    sheet.style.padding = `${topPadding}% ${horizontalPadding}% ${bottomPadding}%`;
+    attachPageBackListener(onBack);
+    document.getElementById("template-preview-back").addEventListener("click", onBack);
+  }
+}
   /* يعرض بيانات جهة التعليم ويحفظها في قاعدة البيانات المحلية مع معاينة الشعار. */
   async function beginEducationDetails() {
     let details;
