@@ -159,3 +159,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-field-label { margin: 0; color: #43536a; font-size: 13px; font-weight: 700; }
 .template-field-control { width: 100%; min-height: 44px; padding: 9px 11px; color: #172033; background: #fff; border: 1.5px solid #aebdd1; border-radius: 10px; outline: 0; font: inherit; font-size: 14px; }
 .template-field-control:focus { border-color: #315efb; box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
+
+
+/* يعرض حقول الهوامش في عمودين لتجميع العلوي مع السفلي والأيمن مع الأيسر. */
+.template-margins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
