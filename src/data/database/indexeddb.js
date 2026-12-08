@@ -40,6 +40,15 @@ export class IndexedDbTeacherRepository {
     return teacher;
   }
 
+  /* يعيد الحسابات المسجلة للتحقق من كلمة المرور دون إدخال اسم المستخدم. */
+  async findAll() {
+    const teachers = await this.#request("readonly", TEACHERS_STORE, (store) => store.getAll());
+    return teachers.map((teacher) => ({
+      ...teacher,
+      passwordType: teacher.passwordType || "text"
+    }));
+  }
+
   async create(teacher) {
     return this.#request("readwrite", TEACHERS_STORE, (store) => store.add(teacher));
   }

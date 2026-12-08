@@ -144,9 +144,7 @@ export function startApplication(teacherRepository, updateService) {
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/>
           </svg><h1>تسجيل الدخول</h1>
         </div>
-        <form id="login-form" class="auth-form" autocomplete="on">
-          <input class="auth-field" id="username" name="username" type="text" placeholder="اسم المستخدم"
-            aria-label="اسم المستخدم" autocomplete="username" required />
+        <form id="login-form" class="auth-form" autocomplete="off">
           <div id="password-control"></div>
           <button class="auth-submit" id="login-button" type="submit">دخول</button>
         </form>
@@ -159,13 +157,35 @@ export function startApplication(teacherRepository, updateService) {
       </section>`;
 
     const form = document.getElementById("login-form");
-    const usernameInput = document.getElementById("username");
     const passwordContainer = document.getElementById("password-control");
     const loginButton = document.getElementById("login-button");
     const biometricButton = document.getElementById("biometric-button");
-    let passwordType = "numeric-4";
+    let passwordType = "text";
     let passwordControl = createPasswordControl(passwordContainer, passwordType, "password", "كلمة المرور");
     let errorActive = false;
+    let loginReady = false;
+    let loginInProgress = false;
+
+    passwordControl.input.disabled = true;
+    loginButton.disabled = true;
+    loginButton.hidden = true;
+
+    /* يحدد نوع كلمة المرور من الحسابات المسجلة ثم يجهز حقل الدخول المناسب. */
+    authService.getPasswordType().then((type) => {
+      passwordType = PASSWORD_TYPES.includes(type) ? type : "text";
+      passwordControl = createPasswordControl(passwordContainer, passwordType, "password", "كلمة المرور");
+      passwordControl.input.disabled = false;
+      loginButton.hidden = passwordType !== "text";
+      loginButton.disabled = false;
+      loginReady = true;
+    }).catch(() => {
+      passwordType = "text";
+      passwordControl = createPasswordControl(passwordContainer, passwordType, "password", "كلمة المرور");
+      passwordControl.input.disabled = false;
+      loginButton.hidden = false;
+      loginButton.disabled = false;
+      loginReady = true;
+    });
 
     biometricButton.hidden = true;
     isBiometricAvailable().then((available) => {
@@ -176,56 +196,68 @@ export function startApplication(teacherRepository, updateService) {
 
     const clearError = () => {
       errorActive = false;
-      usernameInput.removeAttribute("aria-invalid");
       passwordControl.clearInvalid();
-      usernameInput.classList.remove("login-error-shake");
       passwordControl.root.classList.remove("login-error-shake");
       loginButton.classList.remove("login-error-shake", "login-error-flash");
     };
     const showLoginError = () => {
       errorActive = true;
-      showCredentialError([
-        { root: usernameInput, setInvalid: () => usernameInput.setAttribute("aria-invalid", "true") },
-        passwordControl
-      ], loginButton, "اسم المستخدم أو كلمة المرور غير صحيحة.");
+      showCredentialError(
+        [passwordControl],
+        loginButton.hidden ? null : loginButton,
+        "كلمة المرور غير صحيحة."
+      );
     };
-    const syncPasswordType = async () => {
-      const username = usernameInput.value.trim();
-      if (!username) return;
-      const nextType = await authService.getPasswordType(username);
-      if (!PASSWORD_TYPES.includes(nextType) || nextType === passwordType || passwordControl.getValue()) return;
-      passwordType = nextType;
-      passwordControl = createPasswordControl(passwordContainer, passwordType, "password", "كلمة المرور");
-    };
-    usernameInput.addEventListener("blur", () => syncPasswordType().catch(() => {}));
-    usernameInput.addEventListener("input", () => { if (errorActive) clearError(); });
-    passwordContainer.addEventListener("input", () => { if (errorActive) clearError(); });
 
-    form.addEventListener("submit", async (event) => {
-      event.preventDefault();
+    /* يتحقق من كلمة المرور ويفتح لوحة التحكم فور نجاح المصادقة. */
+    const attemptLogin = async () => {
+      if (!loginReady || loginInProgress) return;
+      const password = passwordControl.getValue();
+      const requiredLength = passwordType === "numeric-6" ? 6 : 4;
+      if (!password || (passwordType !== "text" && password.length !== requiredLength)) {
+        showLoginError();
+        return;
+      }
+
+      loginInProgress = true;
       loginButton.disabled = true;
+      passwordControl.input.disabled = true;
       try {
-        await syncPasswordType();
-        const password = passwordControl.getValue();
-        const length = passwordType === "numeric-6" ? 6 : 4;
-        if (!password || (passwordType !== "text" && password.length !== length)) {
-          showLoginError();
-          return;
-        }
-        const teacher = await authService.login(usernameInput.value, password);
+        const teacher = await authService.login(password);
         if (!teacher) {
           showLoginError();
           return;
         }
         currentTeacher = teacher;
-        localStorage.setItem(BIOMETRIC_USERNAME_KEY, usernameInput.value.trim());
+        localStorage.setItem(BIOMETRIC_USERNAME_KEY, teacher.name);
         showToast("تم تسجيل الدخول بنجاح.", "success");
         renderDashboard();
       } catch {
         showToast("تعذر الاتصال بقاعدة البيانات.", "error");
       } finally {
-        if (loginButton.isConnected) loginButton.disabled = false;
+        loginInProgress = false;
+        if (loginButton.isConnected) {
+          loginButton.disabled = false;
+          passwordControl.input.disabled = false;
+        }
       }
+    };
+
+    passwordContainer.addEventListener("input", () => {
+      if (errorActive) clearError();
+      const requiredLength = passwordType === "numeric-6" ? 6 : 4;
+      if (
+        loginReady &&
+        passwordType !== "text" &&
+        passwordControl.getValue().length === requiredLength
+      ) {
+        attemptLogin();
+      }
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      attemptLogin();
     });
 
     biometricButton.addEventListener("click", async () => {

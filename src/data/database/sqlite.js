@@ -90,6 +90,23 @@ export class SQLiteTeacherRepository {
     };
   }
 
+  /* يعيد الحسابات المسجلة للتحقق من كلمة المرور دون إدخال اسم المستخدم. */
+  async findAll() {
+    const result = await this.database.query(
+      "SELECT id, uuid, name, phone, address, password_hash, password_salt, password_type FROM teachers ORDER BY id ASC"
+    );
+    return (result.values || []).map((row) => ({
+      id: row.id,
+      uuid: row.uuid,
+      name: row.name,
+      phone: row.phone,
+      address: row.address,
+      passwordHash: row.password_hash,
+      passwordSalt: row.password_salt,
+      passwordType: row.password_type || "text"
+    }));
+  }
+
   async create(teacher) {
     await this.database.run(
       `INSERT INTO teachers
