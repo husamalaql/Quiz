@@ -961,7 +961,8 @@ export function startApplication(teacherRepository, updateService) {
       }
       function renderCards() {
         headerContent.innerHTML = "";
-        headerData.cards.forEach((card) => {
+        headerContent.style.minHeight = "42mm";
+        headerData.cards.forEach((card, index) => {
           const element = document.createElement("article");
           element.className = "header-design-card" + (card.id === selectedCardId ? " is-selected" : "");
           element.dataset.cardId = card.id;
@@ -1034,6 +1035,10 @@ export function startApplication(teacherRepository, updateService) {
           });
           headerContent.append(element);
         });
+        const areaRect = headerContent.getBoundingClientRect();
+        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) =>
+          Math.max(bottom, (item.getBoundingClientRect().bottom - areaRect.top) * 25.4 / 96), 0);
+        headerContent.style.minHeight = Math.max(42, contentBottomMm + 2) + "mm";
         if (!headerData.cards.length) {
           const empty = document.createElement("p");
           empty.className = "card-designer-empty";
@@ -1072,7 +1077,6 @@ export function startApplication(teacherRepository, updateService) {
           return;
         }
         if (action === "choose-background-image" || action === "image") { backgroundInput.click(); return; }
-        if (action === "close") { activeTool = ""; renderToolPanel(); return; }
         if (["border","background","text","bold","align","layout","padding","margin"].includes(action)) {
           activeTool = activeTool === action ? "" : action;
           renderToolPanel();
@@ -1244,6 +1248,10 @@ export function startApplication(teacherRepository, updateService) {
       if (card.text) element.append(document.createTextNode(card.text));
       content.append(element);
     });
+    const previewRect = content.getBoundingClientRect();
+    const previewBottomMm = [...content.querySelectorAll(".preview-header-card")].reduce((bottom, item) =>
+      Math.max(bottom, (item.getBoundingClientRect().bottom - previewRect.top) * 25.4 / 96), 0);
+    content.style.minHeight = Math.max(42, previewBottomMm + 2) + "mm";
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
