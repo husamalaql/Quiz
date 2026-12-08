@@ -324,6 +324,7 @@ export function startApplication(teacherRepository, updateService) {
         </button>
       </header>
       <main class="settings-content">
+        <button class="settings-action-button" id="education-details-button" type="button">بيانات جهة التعليم</button>
         <button class="settings-action-button" id="change-password-button" type="button">تعديل كلمة المرور</button>
         <section class="auth-update settings-update" aria-label="تحديث التطبيق">
           <button class="auth-update-button" id="update-button" data-state="checking" type="button">التحقق من التحديث</button>
@@ -332,6 +333,7 @@ export function startApplication(teacherRepository, updateService) {
       </main>`;
     attachSettingsBackListener();
     document.getElementById("settings-back").addEventListener("click", renderDashboard);
+    document.getElementById("education-details-button").addEventListener("click", beginEducationDetails);
     document.getElementById("change-password-button").addEventListener("click", beginPasswordChange);
     const updateButton = document.getElementById("update-button");
     attachUpdateAction(updateButton);
@@ -346,6 +348,134 @@ export function startApplication(teacherRepository, updateService) {
     } catch {
       // يبقى رقم الإصدار المضمن في الحزمة عند تعذر قراءة معلومات Android.
     }
+  }
+
+  /* يعرض بيانات جهة التعليم ويحفظها في قاعدة البيانات المحلية مع معاينة الشعار. */
+  async function beginEducationDetails() {
+    let details;
+    try {
+      details = await teacherRepository.getEducationDetails();
+    } catch (error) {
+      showToast(error.message || "تعذر تحميل بيانات جهة التعليم.", "error");
+      return;
+    }
+
+    const body = document.createElement("div");
+    body.className = "education-form";
+    const logoPicker = document.createElement("button");
+    logoPicker.className = "education-logo-picker";
+    logoPicker.type = "button";
+    logoPicker.setAttribute("aria-label", "اختيار شعار جهة التعليم");
+
+    const logoImage = document.createElement("img");
+    logoImage.className = "education-logo-image";
+    logoImage.alt = "شعار جهة التعليم";
+    logoImage.hidden = true;
+
+    const logoPlaceholder = document.createElement("span");
+    logoPlaceholder.className = "education-logo-placeholder";
+    logoPlaceholder.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>إضافة الشعار</span>';
+
+    const logoInput = document.createElement("input");
+    logoInput.type = "file";
+    logoInput.accept = "image/*";
+    logoInput.hidden = true;
+    let logoDataUrl = details?.logoDataUrl || "";
+
+    const showLogo = (source) => {
+      if (source) {
+        logoImage.src = source;
+        logoImage.hidden = false;
+        logoPlaceholder.hidden = true;
+      } else {
+        logoImage.removeAttribute("src");
+        logoImage.hidden = true;
+        logoPlaceholder.hidden = false;
+      }
+    };
+    showLogo(logoDataUrl);
+    logoPicker.append(logoImage, logoPlaceholder);
+    logoPicker.addEventListener("click", () => logoInput.click());
+    logoInput.addEventListener("change", () => {
+      const file = logoInput.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        showToast("اختر ملف صورة صالحاً.", "warning");
+        logoInput.value = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        logoDataUrl = String(reader.result || "");
+        showLogo(logoDataUrl);
+      };
+      reader.onerror = () => showToast("تعذر قراءة الصورة المحددة.", "error");
+      reader.readAsDataURL(file);
+    });
+    body.append(logoPicker, logoInput);
+
+    const fields = [
+      { key: "name", placeholder: "أدخل جهة التعليم", type: "text", value: details?.name },
+      { key: "phone", placeholder: "أدخل رقم الهاتف", type: "tel", value: details?.phone },
+      { key: "address", placeholder: "أدخل العنوان", type: "text", value: details?.address },
+      { key: "email", placeholder: "أدخل البريد الإلكتروني", type: "email", value: details?.email }
+    ];
+    const inputs = {};
+    for (const field of fields) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "education-field";
+      const input = document.createElement("input");
+      input.id = "education-" + field.key;
+      input.name = field.key;
+      input.type = field.type;
+      input.placeholder = " ";
+      input.autocomplete = field.key === "email" ? "email" : field.key === "phone" ? "tel" : "off";
+      input.value = field.value || "";
+      input.setAttribute("aria-label", field.placeholder);
+      const label = document.createElement("label");
+      label.htmlFor = input.id;
+      label.textContent = field.placeholder;
+      wrapper.append(input, label);
+      body.append(wrapper);
+      inputs[field.key] = input;
+    }
+
+    await showCustomDialog({
+      title: "بيانات جهة التعليم",
+      body,
+      type: "info",
+      actions: [
+        {
+          label: "حفظ",
+          value: "save",
+          type: "success",
+          onClick: async () => {
+            const email = inputs.email.value.trim();
+            if (email && !inputs.email.validity.valid) {
+              inputs.email.focus();
+              showToast("أدخل بريداً إلكترونياً صالحاً.", "warning");
+              return false;
+            }
+            const nextDetails = {
+              name: inputs.name.value.trim(),
+              logoDataUrl,
+              phone: inputs.phone.value.trim(),
+              address: inputs.address.value.trim(),
+              email
+            };
+            try {
+              await teacherRepository.saveEducationDetails(nextDetails);
+              showToast("تم حفظ بيانات جهة التعليم.", "success");
+              return true;
+            } catch (error) {
+              showToast(error.message || "تعذر حفظ بيانات جهة التعليم.", "error");
+              return false;
+            }
+          }
+        },
+        { label: "إلغاء", value: "cancel" }
+      ]
+    });
   }
 
   /* يطلب نوع كلمة المرور ثم يعرض حقلي الإنشاء والتأكيد بالنمط المختار. */

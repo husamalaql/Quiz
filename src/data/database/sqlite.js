@@ -31,6 +31,18 @@ export class SQLiteTeacherRepository {
 
   async initialize() {
     await this.database.execute(`
+      CREATE TABLE IF NOT EXISTS education_details (
+        id TEXT PRIMARY KEY NOT NULL CHECK (id = 'default'),
+        name TEXT NULL,
+        logo_data_url TEXT NULL,
+        phone TEXT NULL,
+        address TEXT NULL,
+        email TEXT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
+
+    await this.database.execute(`
       CREATE TABLE IF NOT EXISTS teachers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         uuid TEXT NOT NULL UNIQUE,
@@ -87,6 +99,44 @@ export class SQLiteTeacherRepository {
         teacher.uuid, teacher.name, teacher.phone, teacher.address,
         teacher.passwordHash, teacher.passwordSalt, teacher.passwordType || "numeric-4",
         teacher.createdAt
+      ]
+    );
+  }
+
+  /* يعيد بيانات جهة التعليم المخزنة أو قيمة فارغة عند عدم إعدادها. */
+  async getEducationDetails() {
+    const result = await this.database.query(
+      "SELECT name, logo_data_url, phone, address, email FROM education_details WHERE id = 'default' LIMIT 1"
+    );
+    const row = result.values?.[0];
+    return row ? {
+      name: row.name || "",
+      logoDataUrl: row.logo_data_url || "",
+      phone: row.phone || "",
+      address: row.address || "",
+      email: row.email || ""
+    } : null;
+  }
+
+  /* يحفظ بيانات جهة التعليم الاختيارية في سجل واحد مستقل عن حسابات المدرسين. */
+  async saveEducationDetails(details) {
+    await this.database.run(
+      `INSERT INTO education_details (id, name, logo_data_url, phone, address, email, updated_at)
+       VALUES ('default', ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         logo_data_url = excluded.logo_data_url,
+         phone = excluded.phone,
+         address = excluded.address,
+         email = excluded.email,
+         updated_at = excluded.updated_at`,
+      [
+        details.name || null,
+        details.logoDataUrl || null,
+        details.phone || null,
+        details.address || null,
+        details.email || null,
+        new Date().toISOString()
       ]
     );
   }

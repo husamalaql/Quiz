@@ -1,6 +1,7 @@
 const DATABASE_NAME = "quiz-database";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const TEACHERS_STORE = "teachers";
+const EDUCATION_STORE = "education_details";
 
 /* ينشئ قاعدة بيانات المتصفح وفهرساً فريداً لاسم المدرس المستخدم في تسجيل الدخول. */
 export class IndexedDbTeacherRepository {
@@ -18,6 +19,9 @@ export class IndexedDbTeacherRepository {
           store.createIndex("uuid", "uuid", { unique: true });
           store.createIndex("name", "name", { unique: true });
         }
+        if (!db.objectStoreNames.contains(EDUCATION_STORE)) {
+          db.createObjectStore(EDUCATION_STORE, { keyPath: "id" });
+        }
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -27,17 +31,17 @@ export class IndexedDbTeacherRepository {
   }
 
   async count() {
-    return this.#request("readonly", (store) => store.count());
+    return this.#request("readonly", TEACHERS_STORE, (store) => store.count());
   }
 
   async findByName(name) {
-    const teacher = await this.#request("readonly", (store) => store.index("name").get(name));
+    const teacher = await this.#request("readonly", TEACHERS_STORE, (store) => store.index("name").get(name));
     if (teacher && !teacher.passwordType) teacher.passwordType = "text";
     return teacher;
   }
 
   async create(teacher) {
-    return this.#request("readwrite", (store) => store.add(teacher));
+    return this.#request("readwrite", TEACHERS_STORE, (store) => store.add(teacher));
   }
 
   /* يحدث بيانات كلمة المرور ونوعها معاً داخل معاملة واحدة. */
@@ -63,10 +67,19 @@ export class IndexedDbTeacherRepository {
     });
   }
 
-  #request(mode, createRequest) {
+  /* يقرأ بيانات جهة التعليم أو يحدث سجلها الوحيد دون التأثير على حسابات المدرسين. */
+  async getEducationDetails() {
+    return (await this.#request("readonly", EDUCATION_STORE, (store) => store.get("default"))) || null;
+  }
+
+  async saveEducationDetails(details) {
+    return this.#request("readwrite", EDUCATION_STORE, (store) => store.put({ id: "default", ...details, updatedAt: new Date().toISOString() }));
+  }
+
+  #request(mode, storeName, createRequest) {
     return new Promise((resolve, reject) => {
-      const transaction = this.database.transaction(TEACHERS_STORE, mode);
-      const request = createRequest(transaction.objectStore(TEACHERS_STORE));
+      const transaction = this.database.transaction(storeName, mode);
+      const request = createRequest(transaction.objectStore(storeName));
       let result;
       let settled = false;
       request.onsuccess = () => { result = request.result; };

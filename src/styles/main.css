@@ -122,3 +122,20 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .password-field-label { margin-top: 3px; color: #43536a; font-size: 13px; font-weight: 700; text-align: right; }
 .password-change-form .auth-field { min-height: 48px; }
 .password-change-form .pin-entry { min-height: 50px; }
+
+
+/* ينسق نموذج بيانات جهة التعليم واختيار الشعار والحقول ذات العناوين العائمة. */
+.education-form { display: grid; gap: 16px; max-height: min(58dvh, 440px); margin-top: 16px; padding: 2px 3px 5px; overflow-y: auto; overscroll-behavior: contain; }
+.education-logo-picker { display: grid; place-items: center; justify-self: center; width: 108px; height: 108px; padding: 0; overflow: hidden; color: #526078; background: #f5f8fc; border: 2px dashed #aebdd1; border-radius: 50%; }
+.education-logo-picker:hover { background: #edf4ff; border-color: #6489d8; }
+.education-logo-picker:focus-visible { outline: 3px solid rgb(49 94 251 / 25%); outline-offset: 3px; }
+.education-logo-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+.education-logo-image[hidden], .education-logo-placeholder[hidden] { display: none; }
+.education-logo-placeholder { display: grid; justify-items: center; gap: 5px; font-size: 12px; font-weight: 700; }
+.education-logo-placeholder svg { width: 30px; height: 30px; }
+.education-field { position: relative; min-width: 0; }
+.education-field input { display: block; width: 100%; min-height: 50px; padding: 12px 13px; color: #172033; background: #fff; border: 1.5px solid #aebdd1; border-radius: 11px; outline: 0; font: inherit; font-size: 14px; transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease; }
+.education-field input:focus { background: #f8fbff; border-color: #315efb; box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
+.education-field label { position: absolute; top: 50%; right: 13px; max-width: calc(100% - 26px); padding: 0 4px; overflow: hidden; color: #8994a7; background: #fff; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translateY(-50%); transform-origin: right center; transition: top 140ms ease, color 140ms ease, font-size 140ms ease; }
+.education-field input:focus + label, .education-field input:not(:placeholder-shown) + label { top: 0; color: #315efb; font-size: 11px; }
+@media (max-height: 620px) { .education-form { max-height: 48dvh; gap: 12px; } .education-logo-picker { width: 88px; height: 88px; } }
