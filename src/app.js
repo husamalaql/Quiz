@@ -18,6 +18,71 @@ function colorWithOpacity(color, opacity = 100) {
   return "rgba(" + parseInt(value.slice(0, 2), 16) + ", " + parseInt(value.slice(2, 4), 16) + ", " + parseInt(value.slice(4, 6), 16) + ", " + alpha + ")";
 }
 
+/* يحول بيانات الترويسة القديمة إلى بطاقات مستقلة ويحافظ على محتواها وتنسيقاتها. */
+function normalizeStartHeader(source) {
+  const value = source && typeof source === "object" ? source : {};
+  const legacyCards = (value.columns || []).flatMap((column) => (column.rows || []).map((cell) => ({
+    text: String(cell.text || ""),
+    contentImageDataUrl: cell.type === "image" ? String(cell.imageDataUrl || "") : "",
+    backgroundColor: cell.textStyle?.backgroundColor || "#ffffff",
+    backgroundImageDataUrl: "",
+    border: {
+      enabled: cell.border?.enabled !== false,
+      color: cell.border?.color || "#9aa8ba",
+      width: [1, 2, 3, 4].includes(Number(cell.border?.width)) ? Number(cell.border.width) : 1,
+      style: ["solid", "dashed", "dotted", "double"].includes(cell.border?.style) ? cell.border.style : "solid"
+    },
+    typography: {
+      fontSize: Math.max(6, Math.min(96, Number(cell.typography?.fontSize) || 14)),
+      fontWeight: ["400", "500", "600", "700", "800"].includes(String(cell.typography?.fontWeight)) ? String(cell.typography.fontWeight) : (cell.textStyle?.bold ? "700" : "400"),
+      direction: cell.textStyle?.direction === "ltr" ? "ltr" : "rtl",
+      color: /^#[0-9a-f]{6}$/i.test(cell.textStyle?.color || "") ? cell.textStyle.color : "#202b3c",
+      textAlign: ["right", "center", "left", "justify"].includes(cell.textStyle?.textAlign) ? cell.textStyle.textAlign : "right",
+      wordSpacing: "normal"
+    },
+    layout: { widthMode: "auto", width: 60, heightMode: "auto", height: 20 },
+    padding: { top: 6, right: 6, bottom: 6, left: 6 },
+    margin: { top: 2, right: 2, bottom: 2, left: 2 }
+  })));
+  const sourceCards = Array.isArray(value.cards) ? value.cards : legacyCards;
+  const cards = sourceCards.map((card, index) => ({
+    id: String(card.id || "card-" + (index + 1)),
+    text: String(card.text || ""),
+    contentImageDataUrl: String(card.contentImageDataUrl || ""),
+    backgroundColor: /^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff",
+    backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
+    backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
+    border: {
+      enabled: card.border?.enabled !== false,
+      color: /^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba",
+      width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
+      opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
+      style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
+    },
+    typography: {
+      fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
+      fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
+      direction: card.typography?.direction === "ltr" ? "ltr" : "rtl",
+      color: /^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c",
+      colorOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.typography?.colorOpacity)) ? Number(card.typography.colorOpacity) : 100)),
+      textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
+      wordSpacing: ["normal", "0.25em", "0.5em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
+    },
+    layout: {
+      widthMode: card.layout?.widthMode === "fixed" ? "fixed" : "auto",
+      width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
+      heightMode: card.layout?.heightMode === "fixed" ? "fixed" : "auto",
+      height: Math.max(5, Math.min(300, Number(card.layout?.height) || 20))
+    },
+    position: card.position && Number.isFinite(Number(card.position.x)) && Number.isFinite(Number(card.position.y))
+      ? { x: Math.max(0, Math.min(297, Number(card.position.x))), y: Math.max(0, Math.min(420, Number(card.position.y))) }
+      : null,
+    padding: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.padding?.[side]) || 0))])),
+    margin: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.margin?.[side]) || 0))]))
+  }));
+  return { cards };
+}
+
 /* يدير تسجيل الدخول ولوحة التحكم والإعدادات ويربطها بخدمات المصادقة والتحديث. */
 export function startApplication(teacherRepository, updateService) {
   const authService = new AuthService(teacherRepository);
@@ -478,70 +543,7 @@ export function startApplication(teacherRepository, updateService) {
       };
     }
 
-    /* يحول بيانات الترويسة القديمة إلى بطاقات مستقلة ويحافظ على محتواها وتنسيقاتها. */
-    function normalizeStartHeader(source) {
-      const value = source && typeof source === "object" ? source : {};
-      const legacyCards = (value.columns || []).flatMap((column) => (column.rows || []).map((cell) => ({
-        text: String(cell.text || ""),
-        contentImageDataUrl: cell.type === "image" ? String(cell.imageDataUrl || "") : "",
-        backgroundColor: cell.textStyle?.backgroundColor || "#ffffff",
-        backgroundImageDataUrl: "",
-        border: {
-          enabled: cell.border?.enabled !== false,
-          color: cell.border?.color || "#9aa8ba",
-          width: [1, 2, 3, 4].includes(Number(cell.border?.width)) ? Number(cell.border.width) : 1,
-          style: ["solid", "dashed", "dotted", "double"].includes(cell.border?.style) ? cell.border.style : "solid"
-        },
-        typography: {
-          fontSize: Math.max(6, Math.min(96, Number(cell.typography?.fontSize) || 14)),
-          fontWeight: ["400", "500", "600", "700", "800"].includes(String(cell.typography?.fontWeight)) ? String(cell.typography.fontWeight) : (cell.textStyle?.bold ? "700" : "400"),
-          direction: cell.textStyle?.direction === "ltr" ? "ltr" : "rtl",
-          color: /^#[0-9a-f]{6}$/i.test(cell.textStyle?.color || "") ? cell.textStyle.color : "#202b3c",
-          textAlign: ["right", "center", "left", "justify"].includes(cell.textStyle?.textAlign) ? cell.textStyle.textAlign : "right",
-          wordSpacing: "normal"
-        },
-        layout: { widthMode: "auto", width: 60, heightMode: "auto", height: 20 },
-        padding: { top: 6, right: 6, bottom: 6, left: 6 },
-        margin: { top: 2, right: 2, bottom: 2, left: 2 }
-      })));
-      const sourceCards = Array.isArray(value.cards) ? value.cards : legacyCards;
-      const cards = sourceCards.map((card, index) => ({
-        id: String(card.id || "card-" + (index + 1)),
-        text: String(card.text || ""),
-        contentImageDataUrl: String(card.contentImageDataUrl || ""),
-        backgroundColor: /^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff",
-        backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
-        backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
-        border: {
-          enabled: card.border?.enabled !== false,
-          color: /^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba",
-          width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
-          opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
-          style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
-        },
-        typography: {
-          fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
-          fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
-          direction: card.typography?.direction === "ltr" ? "ltr" : "rtl",
-          color: /^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c",
-          colorOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.typography?.colorOpacity)) ? Number(card.typography.colorOpacity) : 100)),
-          textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
-          wordSpacing: ["normal", "0.25em", "0.5em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
-        },
-        layout: {
-          widthMode: card.layout?.widthMode === "fixed" ? "fixed" : "auto",
-          width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
-          heightMode: card.layout?.heightMode === "fixed" ? "fixed" : "auto",
-          height: Math.max(5, Math.min(300, Number(card.layout?.height) || 20))
-        },
-        position: card.position && Number.isFinite(Number(card.position.x)) && Number.isFinite(Number(card.position.y))
-          ? { x: Math.max(0, Math.min(297, Number(card.position.x))), y: Math.max(0, Math.min(420, Number(card.position.y))) }
-          : null,
-        padding: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.padding?.[side]) || 0))])),
-        margin: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.margin?.[side]) || 0))]))
-      }));
-      return { cards };
-    }
+
 
     const templateData = savedTemplate ? {
       ...savedTemplate,
