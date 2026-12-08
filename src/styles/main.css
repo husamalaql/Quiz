@@ -181,3 +181,28 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-preview-sheet-frame { width: 100%; flex: 0 0 auto; }
 .template-preview-sheet { box-sizing: border-box; width: 100%; aspect-ratio: 210 / 297; background: #fff; border: 1px solid #d6dce6; box-shadow: 0 5px 22px rgb(24 39 75 / 12%); }
 .template-preview-content-area { width: 100%; height: 100%; border: 1px dashed #e2e7ef; }
+
+
+/* تنسق صفحة تحرير ترويسة البداية وإعدادات الأعمدة والخلايا. */
+.template-start-header-page { min-height: 100vh; background: #f4f6fa; }
+.start-header-content { display: grid; gap: 18px; width: min(calc(100% - 28px), 760px); margin: 18px auto 30px; }
+.start-header-settings, .start-header-column { display: grid; gap: 13px; padding: 15px; background: #fff; border: 1px solid #dce4ee; border-radius: 13px; }
+.start-header-style-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.start-header-section-title { margin: 0; color: #26344d; font-size: 14px; font-weight: 800; }
+.start-header-columns-section { display: grid; gap: 12px; }
+#start-header-columns { display: grid; gap: 12px; }
+.start-header-column-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.start-header-column-heading h3 { margin: 0; color: #26344d; font-size: 14px; font-weight: 800; }
+.start-header-row-count { display: flex; align-items: center; gap: 8px; color: #526078; font-size: 12px; font-weight: 700; }
+.start-header-row-count input { width: 66px; min-height: 38px; padding: 6px; }
+.start-header-cell { display: grid; gap: 9px; padding: 12px; background: #f8faff; border: 1px solid #e1e8f2; border-radius: 10px; }
+.start-header-cell h4 { margin: 0; color: #526078; font-size: 12px; font-weight: 800; }
+.start-header-cell-preview { min-height: 76px; display: grid; place-items: center; overflow: hidden; background: #fff; border-radius: 5px; }
+.start-header-cell-text { display: block; width: 100%; min-height: 68px; resize: vertical; padding: 6px; color: #26344d; background: transparent; border: 0; outline: 0; text-align: right; font: inherit; }
+.start-header-cell-image { display: block; max-width: 100%; max-height: 180px; object-fit: contain; }
+.start-header-media-actions, .start-header-border-settings { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px; }
+.start-header-small-button { min-height: 36px; padding: 7px 11px; color: #3157a5; background: #eef4ff; border: 1px solid #d5e2fb; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.start-header-border-toggle, .start-header-border-color { display: inline-flex; align-items: center; gap: 7px; color: #526078; font-size: 12px; font-weight: 700; }
+.start-header-border-toggle input { width: 17px; height: 17px; accent-color: #315efb; }
+.start-header-border-color input { width: 38px; height: 30px; padding: 2px; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; }
+@media (max-width: 420px) { .start-header-content { width: min(calc(100% - 20px), 760px); margin-top: 12px; } .start-header-settings, .start-header-column { padding: 12px; } }
