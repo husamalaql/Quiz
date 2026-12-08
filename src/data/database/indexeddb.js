@@ -1,7 +1,8 @@
 const DATABASE_NAME = "quiz-database";
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 const TEACHERS_STORE = "teachers";
 const EDUCATION_STORE = "education_details";
+const TEMPLATES_STORE = "templates";
 
 /* ينشئ قاعدة بيانات المتصفح وفهرساً فريداً لاسم المدرس المستخدم في تسجيل الدخول. */
 export class IndexedDbTeacherRepository {
@@ -21,6 +22,9 @@ export class IndexedDbTeacherRepository {
         }
         if (!db.objectStoreNames.contains(EDUCATION_STORE)) {
           db.createObjectStore(EDUCATION_STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(TEMPLATES_STORE)) {
+          db.createObjectStore(TEMPLATES_STORE, { keyPath: "id" });
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -83,6 +87,22 @@ export class IndexedDbTeacherRepository {
 
   async saveEducationDetails(details) {
     return this.#request("readwrite", EDUCATION_STORE, (store) => store.put({ id: "default", ...details, updatedAt: new Date().toISOString() }));
+  }
+
+  /* يعيد القوالب المحفوظة مرتبة من الأحدث إلى الأقدم. */
+  async getTemplates() {
+    const templates = await this.#request("readonly", TEMPLATES_STORE, (store) => store.getAll());
+    return templates.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  }
+
+  /* يحفظ بيانات القالب أو يحدثها باستخدام معرف ثابت داخل مخزن مستقل. */
+  async saveTemplate(template) {
+    const record = {
+      ...template,
+      margins: { ...template.margins },
+      updatedAt: new Date().toISOString()
+    };
+    return this.#request("readwrite", TEMPLATES_STORE, (store) => store.put(record));
   }
 
   #request(mode, storeName, createRequest) {
