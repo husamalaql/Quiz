@@ -64,6 +64,16 @@ export class SQLiteTeacherRepository {
       );
     }
     await this.database.execute("CREATE INDEX IF NOT EXISTS idx_teachers_name ON teachers(name)");
+
+    await this.database.execute(`
+      CREATE TABLE IF NOT EXISTS templates (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        paper_size TEXT NOT NULL,
+        margins_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `);
   }
 
   async count() {
@@ -153,6 +163,40 @@ export class SQLiteTeacherRepository {
         details.phone || null,
         details.address || null,
         details.email || null,
+        new Date().toISOString()
+      ]
+    );
+  }
+
+  /* يعيد القوالب المحفوظة مرتبة من الأحدث إلى الأقدم. */
+  async getTemplates() {
+    const result = await this.database.query(
+      "SELECT id, name, paper_size, margins_json, updated_at FROM templates ORDER BY updated_at DESC"
+    );
+    return (result.values || []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      paperSize: row.paper_size,
+      margins: JSON.parse(row.margins_json || "{}"),
+      updatedAt: row.updated_at
+    }));
+  }
+
+  /* يحفظ بيانات القالب أو يحدثها باستخدام معرف ثابت داخل قاعدة SQLite. */
+  async saveTemplate(template) {
+    await this.database.run(
+      `INSERT INTO templates (id, name, paper_size, margins_json, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         paper_size = excluded.paper_size,
+         margins_json = excluded.margins_json,
+         updated_at = excluded.updated_at`,
+      [
+        template.id,
+        template.name,
+        template.paperSize,
+        JSON.stringify(template.margins || {}),
         new Date().toISOString()
       ]
     );
