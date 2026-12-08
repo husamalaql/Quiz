@@ -482,9 +482,12 @@ export function startApplication(teacherRepository, updateService) {
       marginsTitle.className = "template-field-label";
       marginsTitle.textContent = "الهوامش (ملم)";
       body.append(marginsTitle);
+      const marginsGrid = document.createElement("div");
+      marginsGrid.className = "template-margins-grid";
+      body.append(marginsGrid);
       const margins = {};
       [["top", "علوي"], ["bottom", "سفلي"], ["right", "أيمن"], ["left", "أيسر"]].forEach(([key, label]) => {
-        margins[key] = createTemplateField(body, label, "number", templateData.margins[key]);
+        margins[key] = createTemplateField(marginsGrid, label, "number", templateData.margins[key]);
         margins[key].min = "0";
         margins[key].step = "1";
       });
