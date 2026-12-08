@@ -508,12 +508,18 @@ export function startApplication(teacherRepository, updateService) {
                 italic: Boolean(savedCell.textStyle?.italic), underline: Boolean(savedCell.textStyle?.underline),
                 lineThrough: Boolean(savedCell.textStyle?.lineThrough),
                 textAlign: ["right", "center", "left", "justify"].includes(savedCell.textStyle?.textAlign) ? savedCell.textStyle.textAlign : "right",
-                direction: savedCell.textStyle?.direction === "ltr" ? "ltr" : "rtl"
+                direction: savedCell.textStyle?.direction === "ltr" ? "ltr" : "rtl",
+                textIndent: Math.max(0, Math.min(120, Number(savedCell.textStyle?.textIndent) || 0))
               },
               border: {
                 enabled: savedCell.border?.enabled !== false,
                 color: /^#[0-9a-f]{6}$/i.test(savedCell.border?.color || "") ? savedCell.border.color : "#9aa8ba",
-                width: [1, 2, 3, 4].includes(Number(savedCell.border?.width)) ? Number(savedCell.border.width) : 1
+                width: [1, 2, 3, 4].includes(Number(savedCell.border?.width)) ? Number(savedCell.border.width) : 1,
+                style: ["solid", "dashed", "dotted", "double"].includes(savedCell.border?.style) ? savedCell.border.style : "solid"
+              },
+              layout: {
+                minHeightMm: Math.max(0, Math.min(300, Number(savedCell.layout?.minHeightMm) || 0)),
+                verticalAlign: ["flex-start", "center", "flex-end"].includes(savedCell.layout?.verticalAlign) ? savedCell.layout.verticalAlign : "flex-start"
               }
             };
           })
@@ -685,21 +691,124 @@ export function startApplication(teacherRepository, updateService) {
       let selectedCell = { column: 0, row: 0 };
       const paperWidthMm = ({ A3: 297, A4: 210, A5: 148 })[templateData.paperSize] || 210;
       app.className = "template-start-header-page";
-      app.innerHTML = [
-        '<header class="settings-toolbar"><button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ الترويسة" title="حفظ الترويسة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg></button><h1>تحرير ترويسة البداية</h1><button class="dashboard-toolbar-button" id="start-header-back" type="button" aria-label="العودة" title="العودة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg></button></header>',
-        '<nav class="start-header-ribbon" aria-label="شريط أدوات تحرير الترويسة"><div class="start-header-tabs" role="tablist">',
-        '<button type="button" class="start-header-tab is-active" data-ribbon-tab="home" role="tab" aria-selected="true">الصفحة الرئيسية</button><button type="button" class="start-header-tab" data-ribbon-tab="insert" role="tab" aria-selected="false">إدراج</button><button type="button" class="start-header-tab" data-ribbon-tab="layout" role="tab" aria-selected="false">تخطيط</button><button type="button" class="start-header-tab" data-ribbon-tab="borders" role="tab" aria-selected="false">حدود وتظليل</button></div>',
-        '<div class="start-header-tab-panel" data-ribbon-panel="home"><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
-        '<label class="start-header-tool-field">نوع الخط<select id="start-header-font-family"><option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Amiri">Amiri</option><option value="Cairo">Cairo</option><option value="Traditional Arabic">Traditional Arabic</option><option value="Times New Roman">Times New Roman</option></select></label><label class="start-header-tool-field">حجم الخط<input id="start-header-font-size" type="number" min="6" max="96"></label>',
-        '<div class="start-header-format-buttons"><button type="button" data-format="bold" title="عريض"><b>غ</b></button><button type="button" data-format="italic" title="مائل"><i>غ</i></button><button type="button" data-format="underline" title="تحته خط"><u>غ</u></button><button type="button" data-format="lineThrough" title="يتوسطه خط"><s>غ</s></button></div><label class="start-header-tool-color">لون الخط<input id="start-header-text-color" type="color"></label><label class="start-header-tool-color">تمييز النص<input id="start-header-text-background" type="color"></label>',
-        '</div><span class="start-header-ribbon-caption">خط</span></section><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls">',
-        '<div class="start-header-format-buttons start-header-align-buttons"><button type="button" data-align="right" title="محاذاة لليمين">☰<small>يمين</small></button><button type="button" data-align="center" title="توسيط">☷<small>وسط</small></button><button type="button" data-align="left" title="محاذاة لليسار">☰<small>يسار</small></button><button type="button" data-align="justify" title="ضبط">▤<small>ضبط</small></button></div><label class="start-header-tool-field">اتجاه النص<select id="start-header-text-direction"><option value="rtl">من اليمين</option><option value="ltr">من اليسار</option></select></label><label class="start-header-tool-field">تباعد الأسطر<select id="start-header-line-height"><option value="1">مفرد</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">مزدوج</option><option value="2.5">2.5</option></select></label>',
-        '</div><span class="start-header-ribbon-caption">فقرة</span></section></div>',
-        '<div class="start-header-tab-panel" data-ribbon-panel="insert" hidden><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><button class="start-header-tool-button" id="start-header-image-button" type="button">إدراج صورة</button><button class="start-header-tool-button" id="start-header-text-button" type="button">تحويل إلى نص</button><input id="start-header-image-input" type="file" accept="image/*" hidden></div><span class="start-header-ribbon-caption">صور ومحتوى</span></section><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><label class="start-header-tool-field">عدد الأعمدة<input id="start-header-column-count" type="number" min="1" max="8"></label><label class="start-header-tool-field">صفوف العمود<input id="start-header-row-count" type="number" min="1" max="8"></label></div><span class="start-header-ribbon-caption">جدول الترويسة</span></section></div>',
-        '<div class="start-header-tab-panel" data-ribbon-panel="layout" hidden><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><label class="start-header-tool-field">علوي (ملم)<input data-text-margin="top" type="number" min="0" max="100"></label><label class="start-header-tool-field">سفلي (ملم)<input data-text-margin="bottom" type="number" min="0" max="100"></label><label class="start-header-tool-field">أيمن (ملم)<input data-text-margin="right" type="number" min="0" max="100"></label><label class="start-header-tool-field">أيسر (ملم)<input data-text-margin="left" type="number" min="0" max="100"></label></div><span class="start-header-ribbon-caption">هوامش الخلية</span></section></div>',
-        '<div class="start-header-tab-panel" data-ribbon-panel="borders" hidden><section class="start-header-ribbon-group"><div class="start-header-ribbon-controls"><label class="start-header-tool-check"><input id="start-header-border-enabled" type="checkbox"> إظهار الحدود</label><label class="start-header-tool-color">لون الحدود<input id="start-header-border-color" type="color"></label><label class="start-header-tool-field">سماكة الحدود<select id="start-header-border-width"><option value="1">رفيع</option><option value="2">متوسط</option><option value="3">عريض</option><option value="4">سميك</option></select></label><label class="start-header-tool-color">تظليل الخلية<input id="start-header-cell-background" type="color"></label></div><span class="start-header-ribbon-caption">حدود وتظليل الخلية</span></section></div></nav>',
-        '<main class="start-header-workspace"><div class="start-header-paper-scroll"><div class="start-header-paper" id="start-header-paper" aria-label="ورقة الترويسة"></div></div><p class="start-header-selection-hint" id="start-header-selection-hint">حدد خلية من الورقة لتعديل محتواها وتنسيقها.</p></main>'
-      ].join("");
+      app.innerHTML = `
+        <header class="settings-toolbar start-header-topbar">
+          <button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ الترويسة" title="حفظ الترويسة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+          </button>
+          <h1>تحرير ترويسة البداية</h1>
+          <button class="dashboard-toolbar-button" id="start-header-back" type="button" aria-label="العودة" title="العودة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
+          </button>
+        </header>
+        <nav class="start-header-ribbon" aria-label="شريط أدوات تحرير الترويسة">
+          <div class="start-header-tabs" role="tablist" aria-label="تبويبات الأدوات">
+            <button type="button" class="start-header-tab is-active" data-ribbon-tab="home" role="tab" aria-selected="true">الصفحة الرئيسية</button>
+            <button type="button" class="start-header-tab" data-ribbon-tab="insert" role="tab" aria-selected="false">إدراج</button>
+            <button type="button" class="start-header-tab" data-ribbon-tab="layout" role="tab" aria-selected="false">تخطيط</button>
+            <button type="button" class="start-header-tab" data-ribbon-tab="design" role="tab" aria-selected="false">تصميم الجدول</button>
+          </div>
+          <div class="start-header-tab-panel" data-ribbon-panel="home">
+            <section class="start-header-ribbon-group start-header-clipboard-group">
+              <div class="start-header-ribbon-controls">
+                <button class="start-header-large-tool" type="button" data-clear-format title="مسح تنسيق الخلية">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11l5 5-8 8H5l-3-3 8-8H3V5Zm7 3-5 5 2 2 5-5-2-2Zm6.5 7.5 5 5-1.5 1.5-5-5 1.5-1.5Z"/></svg><span>مسح التنسيق</span>
+                </button>
+              </div>
+              <span class="start-header-ribbon-caption">الحافظة</span>
+            </section>
+            <section class="start-header-ribbon-group start-header-font-group">
+              <div class="start-header-ribbon-controls start-header-font-controls">
+                <label class="start-header-tool-field start-header-font-name">نوع الخط
+                  <select id="start-header-font-family">
+                    <option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Amiri">Amiri</option><option value="Cairo">Cairo</option><option value="Traditional Arabic">Traditional Arabic</option><option value="Times New Roman">Times New Roman</option>
+                  </select>
+                </label>
+                <div class="start-header-font-size-control" aria-label="حجم الخط">
+                  <button type="button" data-font-size-step="-1" title="تصغير حجم الخط" aria-label="تصغير حجم الخط">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+                  </button>
+                  <input id="start-header-font-size" type="number" min="6" max="96" aria-label="حجم الخط">
+                  <button type="button" data-font-size-step="1" title="تكبير حجم الخط" aria-label="تكبير حجم الخط">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                </div>
+                <div class="start-header-format-buttons start-header-font-format">
+                  <button type="button" data-format="bold" title="عريض" aria-label="عريض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h7a5 5 0 0 1 2.8 9.1A5 5 0 0 1 14 22H6V4Zm3 3v5h4a2.5 2.5 0 0 0 0-5H9Zm0 8v4h5a2 2 0 0 0 0-4H9Z"/></svg></button>
+                  <button type="button" data-format="italic" title="مائل" aria-label="مائل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v2h-2.5L13 19H16v2H6v-2h3l5.5-14H11V3h3Z"/></svg></button>
+                  <button type="button" data-format="underline" title="تسطير" aria-label="تسطير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3v8a3 3 0 0 0 6 0V3h3v8a6 6 0 0 1-12 0V3ZM4 20h16v2H4z"/></svg></button>
+                  <button type="button" data-format="lineThrough" title="يتوسطه خط" aria-label="يتوسطه خط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v2H4zM8 4h8v2H8zM7 18h10v2H7z"/></svg></button>
+                </div>
+                <label class="start-header-tool-color start-header-color-tool">لون الخط<input id="start-header-text-color" type="color" aria-label="لون الخط"></label>
+                <label class="start-header-tool-color start-header-color-tool">تمييز النص<input id="start-header-text-background" type="color" aria-label="لون تمييز النص"></label>
+              </div>
+              <span class="start-header-ribbon-caption">الخط</span>
+            </section>
+            <section class="start-header-ribbon-group start-header-paragraph-group">
+              <div class="start-header-ribbon-controls">
+                <div class="start-header-format-buttons start-header-align-buttons" aria-label="محاذاة النص">
+                  <button type="button" data-align="right" title="محاذاة لليمين" aria-label="محاذاة لليمين"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm6 4h12v2H9zm-6 4h18v2H3zm6 4h12v2H9zm-6 4h18v2H3z"/></svg></button>
+                  <button type="button" data-align="center" title="توسيط" aria-label="توسيط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm4 4h10v2H7zm-4 4h18v2H3zm4 4h10v2H7zm-4 4h18v2H3z"/></svg></button>
+                  <button type="button" data-align="left" title="محاذاة لليسار" aria-label="محاذاة لليسار"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zM3 8h12v2H3zm0 4h18v2H3zm0 4h12v2H3zm0 4h18v2H3z"/></svg></button>
+                  <button type="button" data-align="justify" title="ضبط" aria-label="ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm0 4h18v2H3zm0 4h18v2H3zm0 4h18v2H3zm0 4h18v2H3z"/></svg></button>
+                </div>
+                <label class="start-header-tool-field">اتجاه النص<select id="start-header-text-direction"><option value="rtl">يمين إلى يسار</option><option value="ltr">يسار إلى يمين</option></select></label>
+                <label class="start-header-tool-field">تباعد الأسطر<select id="start-header-line-height"><option value="1">مفرد</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">مزدوج</option><option value="2.5">2.5</option></select></label>
+                <div class="start-header-indent-tools" aria-label="مسافة بادئة">
+                  <button type="button" data-indent="-1" title="تقليل المسافة البادئة" aria-label="تقليل المسافة البادئة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 4h11v2H3zm0 4h18v2H3zm0 4h11v2H3zm0 4h18v2H3zM3 10l5 3-5 3v-6Z"/></svg></button>
+                  <button type="button" data-indent="1" title="زيادة المسافة البادئة" aria-label="زيادة المسافة البادئة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 4h11v2H3zm0 4h18v2H3zm0 4h11v2H3zm0 4h18v2H3zM8 10l-5 3 5 3v-6Z"/></svg></button>
+                </div>
+              </div>
+              <span class="start-header-ribbon-caption">فقرة</span>
+            </section>
+          </div>
+          <div class="start-header-tab-panel" data-ribbon-panel="insert" hidden>
+            <section class="start-header-ribbon-group">
+              <div class="start-header-ribbon-controls">
+                <button class="start-header-large-tool" id="start-header-image-button" type="button" title="إدراج صورة من الجهاز"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2ZM5 5h14v9l-3.5-3.5-4 4L9 12l-4 5V5Zm3 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span>صورة</span></button>
+                <button class="start-header-large-tool" id="start-header-text-button" type="button" title="تحويل الخلية إلى نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v3H4zm6 5h4v11h-4zm-4 0h12v2H6z"/></svg><span>نص</span></button>
+                <input id="start-header-image-input" type="file" accept="image/*" hidden>
+              </div><span class="start-header-ribbon-caption">الصور والنص</span>
+            </section>
+            <section class="start-header-ribbon-group">
+              <div class="start-header-ribbon-controls">
+                <label class="start-header-tool-field">عدد الأعمدة<input id="start-header-column-count" type="number" min="1" max="8"></label>
+                <label class="start-header-tool-field">صفوف العمود<input id="start-header-row-count" type="number" min="1" max="8"></label>
+              </div><span class="start-header-ribbon-caption">بنية الجدول</span>
+            </section>
+          </div>
+          <div class="start-header-tab-panel" data-ribbon-panel="layout" hidden>
+            <section class="start-header-ribbon-group">
+              <div class="start-header-ribbon-controls">
+                <label class="start-header-tool-field">علوي (ملم)<input data-text-margin="top" type="number" min="0" max="100"></label>
+                <label class="start-header-tool-field">سفلي (ملم)<input data-text-margin="bottom" type="number" min="0" max="100"></label>
+                <label class="start-header-tool-field">أيمن (ملم)<input data-text-margin="right" type="number" min="0" max="100"></label>
+                <label class="start-header-tool-field">أيسر (ملم)<input data-text-margin="left" type="number" min="0" max="100"></label>
+              </div><span class="start-header-ribbon-caption">هوامش الخلية</span>
+            </section>
+            <section class="start-header-ribbon-group">
+              <div class="start-header-ribbon-controls">
+                <label class="start-header-tool-field">ارتفاع الصف (ملم)<input id="start-header-cell-height" type="number" min="0" max="300" step="1"></label>
+                <label class="start-header-tool-field">محاذاة رأسية<select id="start-header-vertical-align"><option value="flex-start">أعلى</option><option value="center">وسط</option><option value="flex-end">أسفل</option></select></label>
+              </div><span class="start-header-ribbon-caption">حجم ومحاذاة الخلية</span>
+            </section>
+          </div>
+          <div class="start-header-tab-panel" data-ribbon-panel="design" hidden>
+            <section class="start-header-ribbon-group">
+              <div class="start-header-ribbon-controls">
+                <label class="start-header-tool-check"><input id="start-header-border-enabled" type="checkbox"> إظهار الحدود</label>
+                <label class="start-header-tool-field">نمط الحدود<select id="start-header-border-style"><option value="solid">متصل</option><option value="dashed">متقطع</option><option value="dotted">منقط</option><option value="double">مزدوج</option></select></label>
+                <label class="start-header-tool-color">لون الحدود<input id="start-header-border-color" type="color"></label>
+                <label class="start-header-tool-field">سماكة الحدود<select id="start-header-border-width"><option value="1">رفيع</option><option value="2">متوسط</option><option value="3">عريض</option><option value="4">سميك</option></select></label>
+                <label class="start-header-tool-color">تظليل الخلية<input id="start-header-cell-background" type="color"></label>
+              </div><span class="start-header-ribbon-caption">حدود وتظليل</span>
+            </section>
+          </div>
+        </nav>
+        <main class="start-header-workspace">
+          <div class="start-header-paper-scroll"><div class="start-header-paper" id="start-header-paper" aria-label="ورقة الترويسة"></div></div>
+          <p class="start-header-selection-hint" id="start-header-selection-hint">حدد خلية من الورقة لتعديل محتواها وتنسيقها.</p>
+        </main>`;
 
       const paper = document.getElementById("start-header-paper");
       const columnCountInput = document.getElementById("start-header-column-count");
@@ -714,6 +823,9 @@ export function startApplication(teacherRepository, updateService) {
       const borderColorInput = document.getElementById("start-header-border-color");
       const borderWidthInput = document.getElementById("start-header-border-width");
       const cellBackgroundInput = document.getElementById("start-header-cell-background");
+      const borderStyleInput = document.getElementById("start-header-border-style");
+      const cellHeightInput = document.getElementById("start-header-cell-height");
+      const verticalAlignInput = document.getElementById("start-header-vertical-align");
       const imageInput = document.getElementById("start-header-image-input");
       const marginInputs = [...app.querySelectorAll("[data-text-margin]")];
 
@@ -727,6 +839,7 @@ export function startApplication(teacherRepository, updateService) {
           lineThrough: false, textAlign: "right", direction: "rtl"
         };
         if (cell.border.width === undefined) cell.border.width = 1;
+        if (!cell.layout) cell.layout = { minHeightMm: 0, verticalAlign: "flex-start" };
         return cell;
       }
       function getSelectedCell() { return headerData.columns[selectedCell.column]?.rows[selectedCell.row] || null; }
@@ -757,6 +870,9 @@ export function startApplication(teacherRepository, updateService) {
         borderColorInput.value = cell.border.color;
         borderWidthInput.value = String(cell.border.width || 1);
         cellBackgroundInput.value = cell.textStyle.backgroundColor || "#ffffff";
+        borderStyleInput.value = cell.border.style || "solid";
+        cellHeightInput.value = String(cell.layout.minHeightMm || 0);
+        verticalAlignInput.value = cell.layout.verticalAlign || "flex-start";
         paper.querySelectorAll(".start-header-sheet-cell").forEach((element) => element.classList.toggle("is-selected",
           Number(element.dataset.column) === columnIndex && Number(element.dataset.row) === rowIndex));
         app.querySelectorAll("[data-format]").forEach((button) => button.classList.toggle("is-pressed", Boolean(cell.textStyle[button.dataset.format])));
@@ -766,8 +882,10 @@ export function startApplication(teacherRepository, updateService) {
 
       /* يطبق الخط والفقرة والهوامش والحدود على الخلية. */
       function applyCellPresentation(cell, cellElement, editor) {
-        cellElement.style.border = cell.border.enabled ? cell.border.width + "px solid " + cell.border.color : "1px solid transparent";
+        cellElement.style.border = cell.border.enabled ? cell.border.width + "px " + (cell.border.style || "solid") + " " + cell.border.color : "1px solid transparent";
         cellElement.style.backgroundColor = cell.textStyle.backgroundColor || "#ffffff";
+        cellElement.style.minHeight = cell.layout?.minHeightMm > 0 ? cell.layout.minHeightMm + "mm" : "0";
+        cellElement.style.alignItems = cell.layout?.verticalAlign || "flex-start";
         cellElement.style.padding = [cell.textMargins.top, cell.textMargins.right, cell.textMargins.bottom, cell.textMargins.left]
           .map((value) => value * 96 / 25.4 + "px").join(" ");
         if (!editor) return;
@@ -781,6 +899,7 @@ export function startApplication(teacherRepository, updateService) {
         editor.style.textAlign = cell.textStyle.textAlign;
         editor.style.direction = cell.textStyle.direction;
         editor.style.lineHeight = String(cell.typography.lineHeight);
+        editor.style.textIndent = Math.max(0, Number(cell.textStyle.textIndent) || 0) + "px";
       }
       /* يجعل ارتفاع محرر النص تلقائياً وفق النص المكتوب. */
       function resizeEditor(editor) {
@@ -872,6 +991,25 @@ export function startApplication(teacherRepository, updateService) {
       textColorInput.addEventListener("input", () => updateTextStyle("color", textColorInput.value));
       textBackgroundInput.addEventListener("input", () => updateTextStyle("textBackground", textBackgroundInput.value));
       textDirectionInput.addEventListener("change", () => updateTextStyle("direction", textDirectionInput.value));
+      app.querySelectorAll("[data-font-size-step]").forEach((button) => button.addEventListener("click", () => {
+        const cell = getCellStyle(getSelectedCell());
+        cell.typography.fontSize = Math.max(6, Math.min(96, Number(cell.typography.fontSize) + Number(button.dataset.fontSizeStep)));
+        updateSelectedCellStyle();
+        selectCell(selectedCell.column, selectedCell.row);
+      }));
+      app.querySelector("[data-clear-format]").addEventListener("click", () => {
+        const cell = getCellStyle(getSelectedCell());
+        cell.typography.fontSize = 14;
+        cell.typography.lineHeight = 1.4;
+        cell.textStyle = { fontFamily: "Arial", color: "#202b3c", backgroundColor: "#ffffff", textBackground: "#ffffff", bold: false, italic: false, underline: false, lineThrough: false, textAlign: "right", direction: "rtl", textIndent: 0 };
+        updateSelectedCellStyle();
+        selectCell(selectedCell.column, selectedCell.row);
+      });
+      app.querySelectorAll("[data-indent]").forEach((button) => button.addEventListener("click", () => {
+        const style = getCellStyle(getSelectedCell()).textStyle;
+        style.textIndent = Math.max(0, Math.min(120, (Number(style.textIndent) || 0) + Number(button.dataset.indent) * 10));
+        updateSelectedCellStyle();
+      }));
       lineHeightInput.addEventListener("change", () => {
         const cell = getCellStyle(getSelectedCell());
         cell.typography.lineHeight = Math.max(0.8, Math.min(3, Number(lineHeightInput.value) || 1.4));
@@ -886,6 +1024,17 @@ export function startApplication(teacherRepository, updateService) {
       borderEnabledInput.addEventListener("change", () => { getSelectedCell().border.enabled = borderEnabledInput.checked; updateSelectedCellStyle(); });
       borderColorInput.addEventListener("input", () => { getSelectedCell().border.color = borderColorInput.value; updateSelectedCellStyle(); });
       borderWidthInput.addEventListener("change", () => { getSelectedCell().border.width = Number(borderWidthInput.value) || 1; updateSelectedCellStyle(); });
+      borderStyleInput.addEventListener("change", () => { getSelectedCell().border.style = borderStyleInput.value; updateSelectedCellStyle(); });
+      cellHeightInput.addEventListener("change", () => {
+        const cell = getCellStyle(getSelectedCell());
+        cell.layout.minHeightMm = Math.max(0, Math.min(300, Number(cellHeightInput.value) || 0));
+        cellHeightInput.value = String(cell.layout.minHeightMm);
+        updateSelectedCellStyle();
+      });
+      verticalAlignInput.addEventListener("change", () => {
+        getCellStyle(getSelectedCell()).layout.verticalAlign = verticalAlignInput.value;
+        updateSelectedCellStyle();
+      });
       cellBackgroundInput.addEventListener("input", () => updateTextStyle("backgroundColor", cellBackgroundInput.value));
       document.getElementById("start-header-image-button").addEventListener("click", () => imageInput.click());
       imageInput.addEventListener("change", () => {
