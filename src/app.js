@@ -676,6 +676,10 @@ export function startApplication(teacherRepository, updateService) {
       templateData.startHeader = headerData;
       let selectedCardId = headerData.cards[0]?.id || null;
       const paperWidthMm = ({ A3: 297, A4: 210, A5: 148 })[templateData.paperSize] || 210;
+      const pageMarginsMm = Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [
+        side, Math.max(0, Number.isFinite(Number(templateData.margins?.[side])) ? Number(templateData.margins[side]) : 10)
+      ]));
+      const usableWidthMm = Math.max(0, paperWidthMm - pageMarginsMm.left - pageMarginsMm.right);
       const icons = {
         add: '<path d="M12 5v14M5 12h14"/>',
         remove: '<path d="M5 12h14"/>',
@@ -701,33 +705,63 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        <nav class="card-designer-toolbar" aria-label="أدوات البطاقات">
-          <div class="card-toolbar-actions">
-            ${iconButton("add", "إضافة بطاقة", icons.add, "card-tool-primary")}
-            ${iconButton("remove", "حذف البطاقة المحددة", icons.remove)}
-            <span class="card-toolbar-divider"></span>
-            ${iconButton("border", "إعدادات الإطار", icons.border)}
-            ${iconButton("background", "خلفية البطاقة", icons.background)}
-            ${iconButton("image", "صورة خلفية البطاقة", icons.image)}
-            ${iconButton("text", "تنسيق النص", icons.text)}
-            ${iconButton("bold", "سماكة الخط", icons.bold)}
-            ${iconButton("align", "اتجاه ومحاذاة النص", icons.align)}
-            ${iconButton("layout", "العرض والارتفاع", icons.layout)}
-            ${iconButton("padding", "المسافة الداخلية", icons.padding)}
-            ${iconButton("margin", "المسافة الخارجية", icons.margin)}
+        <nav class="card-designer-toolbar" aria-label="أدوات تحرير الترويسة">
+          <div class="card-toolbar-groups">
+            <section class="card-toolbar-group" aria-label="إدارة البطاقات">
+              <div class="card-toolbar-actions">
+                ${iconButton("add", "إضافة بطاقة", icons.add, "card-tool-primary")}
+                ${iconButton("remove", "حذف البطاقة المحددة", icons.remove)}
+              </div>
+              <span class="card-toolbar-group-caption">البطاقات</span>
+            </section>
+            <section class="card-toolbar-group" aria-label="مظهر البطاقة">
+              <div class="card-toolbar-actions">
+                ${iconButton("border", "إعدادات الإطار", icons.border)}
+                ${iconButton("background", "لون خلفية البطاقة", icons.background)}
+                ${iconButton("image", "اختيار صورة خلفية", icons.image)}
+              </div>
+              <span class="card-toolbar-group-caption">المظهر</span>
+            </section>
+            <section class="card-toolbar-group" aria-label="تنسيق النص">
+              <div class="card-toolbar-actions">
+                ${iconButton("text", "تنسيق النص", icons.text)}
+                ${iconButton("bold", "سماكة الخط", icons.bold)}
+                ${iconButton("align", "اتجاه ومحاذاة النص", icons.align)}
+              </div>
+              <span class="card-toolbar-group-caption">النص</span>
+            </section>
+            <section class="card-toolbar-group" aria-label="أبعاد البطاقة">
+              <div class="card-toolbar-actions">${iconButton("layout", "العرض والارتفاع", icons.layout)}</div>
+              <span class="card-toolbar-group-caption">الأبعاد</span>
+            </section>
+            <section class="card-toolbar-group" aria-label="المسافات">
+              <div class="card-toolbar-actions">
+                ${iconButton("padding", "المسافة الداخلية", icons.padding)}
+                ${iconButton("margin", "المسافة الخارجية", icons.margin)}
+              </div>
+              <span class="card-toolbar-group-caption">المسافات</span>
+            </section>
           </div>
           <div class="card-tool-panel" id="card-tool-panel" hidden></div>
           <input id="card-background-image-input" type="file" accept="image/*" hidden>
         </nav>
         <main class="card-designer-workspace">
           <div class="card-designer-paper-scroll">
-            <section class="card-designer-paper" id="card-designer-paper" aria-label="مساحة تصميم الترويسة"></section>
+            <section class="card-designer-paper" id="card-designer-paper" aria-label="الجزء العلوي من ورقة الاختبار">
+              <div class="card-designer-header-area" id="card-designer-header-area">
+                <div class="card-designer-header-content" id="card-designer-header-content"></div>
+              </div>
+            </section>
           </div>
-          <p class="card-designer-hint">أضف البطاقات وحدد أي بطاقة لتعديل خصائصها المستقلة.</p>
+          <p class="card-designer-hint">تظهر هنا الترويسة العلوية فقط. أضف البطاقات وحررها داخل حدود الهوامش المحددة للقالب.</p>
         </main>`;
       const paper = document.getElementById("card-designer-paper");
+      const headerArea = document.getElementById("card-designer-header-area");
+      const headerContent = document.getElementById("card-designer-header-content");
       paper.style.width = (paperWidthMm * 96 / 25.4) + "px";
       paper.style.maxWidth = "none";
+      headerArea.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm 8mm ${pageMarginsMm.left}mm`;
+      headerArea.style.minHeight = `${Math.max(42, pageMarginsMm.top + 16)}mm`;
       const panel = document.getElementById("card-tool-panel");
       const backgroundInput = document.getElementById("card-background-image-input");
       let activeTool = "";
@@ -743,17 +777,28 @@ export function startApplication(teacherRepository, updateService) {
         if (!activeTool || !card) { panel.hidden = true; panel.innerHTML = ""; return; }
         panel.hidden = false;
         const p = card.padding, m = card.margin;
+        const maxCardWidthMm = Math.max(1, usableWidthMm - m.left - m.right);
+        const panelTitles = {
+          border: "إطار البطاقة",
+          background: "خلفية البطاقة",
+          text: "تنسيق النص",
+          bold: "سماكة الخط",
+          align: "اتجاه ومحاذاة النص",
+          layout: "أبعاد البطاقة",
+          padding: "المسافة الداخلية",
+          margin: "المسافة الخارجية"
+        };
         const panels = {
           border: colorField("border.color", "لون الإطار", card.border.color) + field("border.width", "سماكة الإطار", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) + field("border.style", "نمط الإطار", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }),
           background: colorField("backgroundColor", "لون خلفية البطاقة", card.backgroundColor) + iconButton("choose-background-image", "استيراد صورة للخلفية", icons.image),
           text: field("typography.fontSize", "حجم النص", "number", card.typography.fontSize, { min: 6, max: 96 }) + colorField("typography.color", "لون النص", card.typography.color) + field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) + field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
           bold: field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }),
           align: field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) + field("typography.wordSpacing", "توزيع الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.25em","متوسط"],["0.5em","واسع"]] }) + field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
-          layout: field("layout.widthMode", "العرض", "select", card.layout.widthMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.width", "العرض (ملم)", "number", card.layout.width, { min: 10, max: paperWidthMm, step: 1 }) + field("layout.heightMode", "الارتفاع", "select", card.layout.heightMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.height", "الارتفاع (ملم)", "number", card.layout.height, { min: 5, max: 300, step: 1 }),
+          layout: field("layout.widthMode", "العرض", "select", card.layout.widthMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.width", "العرض (ملم)", "number", Math.min(card.layout.width, maxCardWidthMm), { min: 1, max: maxCardWidthMm, step: 1 }) + field("layout.heightMode", "الارتفاع", "select", card.layout.heightMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.height", "الارتفاع (ملم)", "number", card.layout.height, { min: 5, max: 300, step: 1 }),
           padding: ["top","right","bottom","left"].map((side) => field("padding." + side, ({top:"أعلى (ملم)",right:"يمين (ملم)",bottom:"أسفل (ملم)",left:"يسار (ملم)"})[side], "number", p[side], {min:0,max:100})).join(""),
           margin: ["top","right","bottom","left"].map((side) => field("margin." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", m[side], {min:0,max:100})).join("")
         };
-        panel.innerHTML = (panels[activeTool] || "") + '<button type="button" class="card-panel-close" data-card-tool="close" aria-label="إغلاق الأدوات" title="إغلاق"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';
+        panel.innerHTML = '<div class="card-tool-panel-heading"><strong>' + panelTitles[activeTool] + '</strong><span>خصائص البطاقة المحددة</span></div>' + (panels[activeTool] || "") + '<button type="button" class="card-panel-close" data-card-tool="close" aria-label="إغلاق الأدوات" title="إغلاق"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';
       }
       function applyCardField(input) {
         const card = selectedCard();
@@ -766,7 +811,8 @@ export function startApplication(teacherRepository, updateService) {
         if (input.type === "number" && !Number.isFinite(value)) return;
         target[key] = value;
         if (parts[0] === "layout") {
-          card.layout.width = Math.max(10, Math.min(paperWidthMm, Number(card.layout.width) || 60));
+          const maxCardWidthMm = Math.max(1, usableWidthMm - card.margin.left - card.margin.right);
+          card.layout.width = Math.max(1, Math.min(maxCardWidthMm, Number(card.layout.width) || 60));
           card.layout.height = Math.max(5, Math.min(300, Number(card.layout.height) || 20));
         }
         if (input.dataset.cardField === "backgroundColor") card.backgroundImageDataUrl = "";
@@ -774,7 +820,7 @@ export function startApplication(teacherRepository, updateService) {
         renderToolPanel();
       }
       function renderCards() {
-        paper.innerHTML = "";
+        headerContent.innerHTML = "";
         headerData.cards.forEach((card) => {
           const element = document.createElement("article");
           element.className = "header-design-card" + (card.id === selectedCardId ? " is-selected" : "");
@@ -785,8 +831,10 @@ export function startApplication(teacherRepository, updateService) {
           element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + card.border.color : "none";
           element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
           element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
-          element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
-          element.style.minWidth = card.layout.widthMode === "auto" ? "30mm" : "0";
+          const maxCardWidthMm = Math.max(0, usableWidthMm - card.margin.left - card.margin.right);
+          element.style.maxWidth = maxCardWidthMm + "mm";
+          element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
+          element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
           element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
           element.style.color = card.typography.color;
           element.style.fontSize = card.typography.fontSize + "px";
@@ -828,13 +876,13 @@ export function startApplication(teacherRepository, updateService) {
             draggedCardId = null;
             renderCards();
           });
-          paper.append(element);
+          headerContent.append(element);
         });
         if (!headerData.cards.length) {
           const empty = document.createElement("p");
           empty.className = "card-designer-empty";
           empty.textContent = "أضف بطاقة لبدء تصميم الترويسة.";
-          paper.append(empty);
+          headerContent.append(empty);
         }
       }
       app.querySelectorAll("[data-card-tool]").forEach((button) => button.addEventListener("click", () => {
@@ -855,7 +903,7 @@ export function startApplication(teacherRepository, updateService) {
           renderCards(); renderToolPanel();
           return;
         }
-        if (action === "choose-background-image") { backgroundInput.click(); return; }
+        if (action === "choose-background-image" || action === "image") { backgroundInput.click(); return; }
         if (action === "close") { activeTool = ""; renderToolPanel(); return; }
         if (["border","background","text","bold","align","layout","padding","margin"].includes(action)) {
           activeTool = activeTool === action ? "" : action;
