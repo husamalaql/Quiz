@@ -183,33 +183,45 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-preview-content-area { width: 100%; height: 100%; border: 1px dashed #e2e7ef; }
 
 
-/* تنسق صفحة تحرير ترويسة البداية وإعدادات الأعمدة والخلايا. */
+/* ينسق شريط تحرير الترويسة على نمط Ribbon مع مجموعات واضحة وأدوات مناسبة للمس. */
 .template-start-header-page { min-height: 100vh; background: #e9edf4; }
-.start-header-ribbon { width: 100%; background: #fff; border-bottom: 1px solid #d5dce7; box-shadow: 0 1px 3px rgb(24 39 75 / 5%); }
-.start-header-tabs { display: flex; gap: 2px; padding: 0 8px; overflow-x: auto; border-bottom: 1px solid #e3e8f0; scrollbar-width: thin; }
-.start-header-tab { position: relative; flex: 0 0 auto; padding: 10px 13px 9px; color: #526078; background: transparent; border: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.start-header-tab.is-active { color: #2454b8; }
-.start-header-tab.is-active::after { position: absolute; right: 8px; bottom: -1px; left: 8px; height: 3px; background: #3768d8; border-radius: 3px 3px 0 0; content: ""; }
-.start-header-tab-panel { display: flex; gap: 0; min-height: 88px; padding: 6px 8px 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.start-header-topbar { position: relative; z-index: 2; }
+.start-header-ribbon { position: relative; z-index: 1; width: 100%; background: #f3f3f3; border-bottom: 1px solid #c9cdd3; box-shadow: 0 2px 4px rgb(30 41 59 / 7%); }
+.start-header-tabs { display: flex; align-items: stretch; gap: 0; min-height: 42px; padding: 0 8px; overflow-x: auto; background: #fff; border-bottom: 1px solid #d7dce3; scrollbar-width: thin; }
+.start-header-tab { position: relative; flex: 0 0 auto; min-height: 42px; padding: 0 17px; color: #424b57; background: transparent; border: 0; border-radius: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.start-header-tab:hover { background: #f1f4f8; }
+.start-header-tab.is-active { color: #174ea6; background: #f3f3f3; }
+.start-header-tab.is-active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 3px; background: #2b579a; content: ""; }
+.start-header-tab-panel { display: flex; align-items: stretch; gap: 0; min-height: 116px; padding: 7px 7px 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .start-header-tab-panel[hidden] { display: none; }
-.start-header-ribbon-group { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: space-between; min-width: max-content; min-height: 80px; padding: 3px 12px 5px; border-left: 1px solid #e2e7ef; }
+.start-header-ribbon-group { display: flex; flex: 0 0 auto; flex-direction: column; justify-content: space-between; min-width: max-content; min-height: 106px; padding: 4px 12px 5px; border-left: 1px solid #d3d7dd; }
 .start-header-ribbon-group:first-child { border-left: 0; }
-.start-header-ribbon-controls { display: flex; align-items: center; gap: 8px; }
-.start-header-ribbon-caption { margin-top: 6px; color: #7b8798; font-size: 10px; text-align: center; }
-.start-header-tool-field { display: grid; gap: 4px; color: #526078; font-size: 10px; font-weight: 700; text-align: center; }
-.start-header-tool-field input, .start-header-tool-field select { box-sizing: border-box; width: 72px; height: 32px; padding: 3px 5px; color: #26344d; background: #f8faff; border: 1px solid #cbd5e1; border-radius: 5px; font: inherit; font-size: 12px; }
-.start-header-tool-field select { width: 100px; }
-#start-header-font-family { width: 120px; }
-.start-header-tool-color { display: grid; gap: 3px; justify-items: center; color: #526078; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.start-header-tool-color input { width: 34px; height: 29px; padding: 2px; background: #fff; border: 1px solid #cbd5e1; border-radius: 5px; }
-.start-header-tool-check { display: inline-flex; align-items: center; gap: 5px; color: #526078; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.start-header-tool-check input { width: 16px; height: 16px; accent-color: #315efb; }
-.start-header-tool-button { min-height: 34px; padding: 6px 10px; color: #3157a5; background: #eef4ff; border: 1px solid #d5e2fb; border-radius: 5px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.start-header-format-buttons { display: flex; align-items: center; gap: 3px; }
-.start-header-format-buttons button { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 3px 5px; color: #34445e; background: #f8faff; border: 1px solid #d9e0eb; border-radius: 4px; font-size: 15px; }
-.start-header-format-buttons button.is-pressed { color: #1748ad; background: #e3edff; border-color: #8ba9e8; }
-.start-header-align-buttons button { min-width: 38px; font-size: 14px; }
-.start-header-align-buttons small { color: #66758c; font-size: 9px; }
+.start-header-ribbon-controls { display: flex; align-items: center; gap: 5px; min-height: 76px; }
+.start-header-ribbon-caption { display: block; margin-top: 5px; padding-top: 3px; color: #626b76; border-top: 1px solid #dce0e5; font-size: 10px; text-align: center; }
+.start-header-tool-field { display: grid; align-content: center; gap: 4px; color: #404a56; font-size: 10px; font-weight: 600; text-align: center; white-space: nowrap; }
+.start-header-tool-field input, .start-header-tool-field select { box-sizing: border-box; width: 74px; height: 29px; padding: 3px 5px; color: #242a31; background: #fff; border: 1px solid #b8bec7; border-radius: 2px; font: inherit; font-size: 11px; }
+.start-header-tool-field select { width: 104px; }
+.start-header-font-name select { width: 145px; }
+.start-header-font-size-control { display: flex; align-items: center; height: 30px; border: 1px solid #b8bec7; background: #fff; }
+.start-header-font-size-control input { width: 43px; height: 28px; padding: 2px; border: 0; outline: 0; color: #242a31; background: transparent; font-size: 11px; text-align: center; }
+.start-header-font-size-control button, .start-header-indent-tools button { display: grid; place-items: center; width: 27px; height: 28px; padding: 4px; color: #374151; background: #f8f9fb; border: 0; border-radius: 0; }
+.start-header-font-size-control button:hover, .start-header-indent-tools button:hover { background: #e4eaf2; }
+.start-header-font-size-control button svg, .start-header-indent-tools button svg { width: 16px; height: 16px; fill: currentColor; }
+.start-header-format-buttons { display: flex; align-items: center; gap: 1px; }
+.start-header-format-buttons button { display: grid; place-items: center; min-width: 30px; height: 30px; padding: 5px; color: #303944; background: transparent; border: 1px solid transparent; border-radius: 2px; }
+.start-header-format-buttons button:hover { background: #e5eaf1; border-color: #c7ced8; }
+.start-header-format-buttons button.is-pressed { color: #174ea6; background: #dce8f8; border-color: #9db8dc; }
+.start-header-format-buttons button svg { display: block; width: 18px; height: 18px; fill: currentColor; }
+.start-header-font-format { align-self: center; }
+.start-header-align-buttons button { min-width: 29px; }
+.start-header-indent-tools { display: flex; gap: 1px; border: 1px solid #cbd1d9; }
+.start-header-tool-color { display: grid; gap: 4px; justify-items: center; align-content: center; color: #404a56; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.start-header-color-tool input, .start-header-tool-color input { display: block; width: 34px; height: 27px; padding: 2px; background: #fff; border: 1px solid #b8bec7; border-radius: 2px; }
+.start-header-tool-check { display: inline-flex; align-items: center; gap: 5px; color: #404a56; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.start-header-tool-check input { width: 16px; height: 16px; accent-color: #2b579a; }
+.start-header-large-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 62px; min-height: 68px; padding: 6px 8px; color: #343d49; background: transparent; border: 1px solid transparent; border-radius: 2px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.start-header-large-tool:hover { background: #e5eaf1; border-color: #c7ced8; }
+.start-header-large-tool svg { width: 29px; height: 29px; fill: currentColor; }
 .start-header-workspace { display: flex; flex-direction: column; align-items: center; gap: 9px; min-height: 220px; padding: 18px 10px 28px; overflow: visible; }
 .start-header-paper-scroll { width: 100%; overflow-x: auto; overflow-y: visible; padding: 2px 0 12px; }
 .start-header-paper { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); min-height: 0; margin: 0 auto; background: #fff; border: 1px solid #cbd3df; box-shadow: 0 2px 8px rgb(24 39 75 / 12%); box-sizing: border-box; }
@@ -221,16 +233,17 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .start-header-sheet-text:empty::before { color: #a0aaba; content: attr(data-placeholder); pointer-events: none; }
 .start-header-sheet-image { display: block; width: auto; max-width: 100%; height: auto; margin: 0 auto; object-fit: contain; }
 .start-header-selection-hint { margin: 0; color: #68758a; font-size: 11px; text-align: center; }
-@media (max-width: 520px) {
-  .start-header-tab { padding-right: 10px; padding-left: 10px; }
-  .start-header-tab-panel { padding-right: 4px; padding-left: 4px; }
-  .start-header-ribbon-group { padding-right: 8px; padding-left: 8px; }
-  .start-header-workspace { padding: 12px 5px 22px; }
-}
-@media (max-width: 520px) {
-  .start-header-ribbon-group { padding-right: 9px; padding-left: 9px; }
+@media (max-width: 680px) {
+  .start-header-tabs { padding-inline: 3px; }
+  .start-header-tab { padding-inline: 12px; }
+  .start-header-tab-panel { min-height: 112px; padding-inline: 3px; }
+  .start-header-ribbon-group { padding-inline: 8px; }
   .start-header-workspace { padding: 12px 7px 22px; }
   .start-header-paper-wrap { padding: 7px; }
-  .start-header-sheet-column { grid-auto-rows: minmax(96px, auto); }
-  .start-header-sheet-cell { min-height: 96px; }
+}
+@media (max-width: 380px) {
+  .start-header-tab { padding-inline: 10px; font-size: 12px; }
+  .start-header-ribbon-group { padding-inline: 7px; }
+  .start-header-tool-field input, .start-header-tool-field select { width: 68px; }
+  .start-header-font-name select { width: 125px; }
 }
