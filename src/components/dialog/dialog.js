@@ -22,11 +22,6 @@ export function showDialog(options) {
   const content = document.createElement("div");
   content.className = "stock-message-content";
 
-  const icon = document.createElement("div");
-  icon.className = "stock-message-icon";
-  icon.setAttribute("aria-hidden", "true");
-  icon.textContent = type === "danger" ? "×" : type === "success" ? "✓" : type === "info" ? "i" : "!";
-
   const heading = document.createElement("h2");
   heading.id = "message-dialog-title";
   heading.className = "stock-message-title";
@@ -40,7 +35,7 @@ export function showDialog(options) {
   message.className = "stock-message-text";
   message.textContent = String(options.message || "");
 
-  content.append(icon, heading, message);
+  content.append(heading, message);
 
   if (options.details) {
     const details = document.createElement("p");
