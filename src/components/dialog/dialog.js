@@ -107,9 +107,6 @@ export function showDialog(options) {
     event.preventDefault();
     close("close");
   });
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) close("close");
-  });
 
   dialog.showModal();
   return result;

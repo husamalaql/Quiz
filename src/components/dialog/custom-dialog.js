@@ -99,9 +99,6 @@ export function showCustomDialog({ title, message = "", body, type = "info", act
     event.preventDefault();
     close("close");
   });
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) close("close");
-  });
   dialog.showModal();
   return result;
 }

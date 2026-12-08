@@ -31,12 +31,18 @@ export function startApplication(teacherRepository, updateService) {
     }
   }
 
-  /* يربط زر الرجوع في Android بعودة صفحة الإعدادات إلى لوحة التحكم. */
+  /* يغلق زر الرجوع النافذة المفتوحة أولاً، ثم يعيد صفحة الإعدادات إلى لوحة التحكم. */
   function attachSettingsBackListener() {
     if (Capacitor.getPlatform() !== "android") return;
     const listenerToken = ++settingsBackListenerToken;
     App.addListener("backButton", () => {
-      if (listenerToken === settingsBackListenerToken) renderDashboard();
+      if (listenerToken !== settingsBackListenerToken) return;
+      const activeDialog = document.querySelector("dialog[open]");
+      if (activeDialog) {
+        activeDialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+        return;
+      }
+      renderDashboard();
     }).then((listener) => {
       if (listenerToken !== settingsBackListenerToken) {
         listener.remove().catch((error) => {
