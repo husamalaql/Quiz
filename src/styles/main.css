@@ -168,3 +168,14 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-margin-field label { position: absolute; top: 0; right: 11px; max-width: calc(100% - 22px); padding: 0 4px; overflow: hidden; color: #8994a7; background: #fff; font-size: 11px; font-weight: 600; line-height: 1; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }
 .template-margin-field .template-field-control:focus { border-color: #315efb; box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
 .template-margin-field .template-field-control:focus + label { color: #315efb; }
+
+
+/* يعرض كل قالب محفوظ كبطاقة قابلة للفتح ويهيئ صفحة معاينة الورقة. */
+.templates-content { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.template-card { display: grid; gap: 8px; width: 100%; min-height: 86px; padding: 16px; color: #26344d; background: #fff; border: 1.5px solid #dce4ee; border-radius: 12px; text-align: right; }
+.template-card:hover { background: #f8fbff; border-color: #9bb4e8; }
+.template-card-name { overflow-wrap: anywhere; font-size: 15px; font-weight: 800; }
+.template-card-details { color: #738096; font-size: 12px; font-weight: 600; }
+.template-preview-page { min-height: 100vh; background: #e9edf4; }
+.template-preview-content { display: flex; justify-content: center; align-items: flex-start; min-height: calc(100vh - 56px); padding: 18px 12px 28px; overflow: auto; }
+.template-preview-sheet { box-sizing: border-box; width: 100%; max-width: 794px; aspect-ratio: 210 / 297; flex: 0 0 auto; background: #fff; border: 1px solid #d6dce6; box-shadow: 0 5px 22px rgb(24 39 75 / 12%); }
