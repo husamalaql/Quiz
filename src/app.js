@@ -249,8 +249,13 @@ export function startApplication(teacherRepository, updateService) {
       }
     };
 
+    passwordContainer.addEventListener("beforeinput", (event) => {
+      if (!errorActive || event.target !== passwordControl.input) return;
+      clearError();
+      passwordControl.input.value = "";
+    });
+
     passwordContainer.addEventListener("input", () => {
-      if (errorActive) clearError();
       const requiredLength = passwordType === "numeric-6" ? 6 : 4;
       if (
         loginReady &&
