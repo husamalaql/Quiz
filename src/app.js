@@ -638,10 +638,15 @@ export function startApplication(teacherRepository, updateService) {
         </button>
       </header>
       <main class="template-preview-content">
-        <div class="template-preview-sheet" id="template-preview-sheet" aria-label="ورقة اختبار فارغة"></div>
+        <div class="template-preview-sheet-frame" id="template-preview-sheet-frame">
+          <div class="template-preview-sheet" id="template-preview-sheet" aria-label="ورقة اختبار فارغة">
+            <div class="template-preview-content-area" aria-hidden="true"></div>
+          </div>
+        </div>
       </main>`;
+    const frame = document.getElementById("template-preview-sheet-frame");
     const sheet = document.getElementById("template-preview-sheet");
-    sheet.style.maxWidth = `${paper.maxWidth}px`;
+    frame.style.maxWidth = `${paper.maxWidth}px`;
     sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
     sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
     attachPageBackListener(onBack);
