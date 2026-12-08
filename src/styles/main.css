@@ -161,5 +161,10 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-field-control:focus { border-color: #315efb; box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
 
 
-/* يعرض حقول الهوامش في عمودين لتجميع العلوي مع السفلي والأيمن مع الأيسر. */
-.template-margins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* يعرض حقول الهوامش في عمودين ويضع عنوان كل حقل فوق حدوده. */
+.template-margins-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+.template-margin-field { position: relative; min-width: 0; }
+.template-margin-field .template-field-control { display: block; width: 100%; min-height: 48px; padding: 12px 11px; }
+.template-margin-field label { position: absolute; top: 0; right: 11px; max-width: calc(100% - 22px); padding: 0 4px; overflow: hidden; color: #8994a7; background: #fff; font-size: 11px; font-weight: 600; line-height: 1; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translateY(-50%); }
+.template-margin-field .template-field-control:focus { border-color: #315efb; box-shadow: 0 0 0 3px rgb(49 94 251 / 12%); }
+.template-margin-field .template-field-control:focus + label { color: #315efb; }
