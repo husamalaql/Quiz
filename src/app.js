@@ -299,7 +299,7 @@ export function startApplication(teacherRepository, updateService) {
         </button>
         <button class="dashboard-toolbar-button dashboard-logout-button" id="logout-button" type="button" aria-label="تسجيل الخروج" title="تسجيل الخروج">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 7-5 5 5 5"/><path d="M21 12H11"/>
+            <path d="M15 21h4a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-4"/><path d="m8 7-5 5 5 5"/><path d="M3 12h12"/>
           </svg>
         </button>
       </header>`;
