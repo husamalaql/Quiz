@@ -486,10 +486,23 @@ export function startApplication(teacherRepository, updateService) {
       marginsGrid.className = "template-margins-grid";
       body.append(marginsGrid);
       const margins = {};
+      /* تنشئ حقول الهوامش بعناوين عائمة داخل حدود كل إطار. */
       [["top", "علوي"], ["bottom", "سفلي"], ["right", "أيمن"], ["left", "أيسر"]].forEach(([key, label]) => {
-        margins[key] = createTemplateField(marginsGrid, label, "number", templateData.margins[key]);
-        margins[key].min = "0";
-        margins[key].step = "1";
+        const wrapper = document.createElement("div");
+        wrapper.className = "template-margin-field";
+        const input = document.createElement("input");
+        input.className = "template-field-control";
+        input.type = "number";
+        input.inputMode = "decimal";
+        input.placeholder = " ";
+        input.value = templateData.margins[key] ?? "10";
+        input.min = "0";
+        input.step = "1";
+        const fieldLabel = document.createElement("label");
+        fieldLabel.textContent = label;
+        wrapper.append(input, fieldLabel);
+        marginsGrid.append(wrapper);
+        margins[key] = input;
       });
       await showCustomDialog({
         title: "بيانات القالب",
