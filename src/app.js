@@ -723,9 +723,11 @@ export function startApplication(teacherRepository, updateService) {
           <div class="card-designer-paper-scroll">
             <section class="card-designer-paper" id="card-designer-paper" aria-label="مساحة تصميم الترويسة"></section>
           </div>
-          <p class="card-designer-hint">أضف البطاقات وحدد بطاقة لتعديل خصائصها. اسحب البطاقات لتغيير ترتيبها.</p>
+          <p class="card-designer-hint">أضف البطاقات وحدد أي بطاقة لتعديل خصائصها المستقلة.</p>
         </main>`;
       const paper = document.getElementById("card-designer-paper");
+      paper.style.width = (paperWidthMm * 96 / 25.4) + "px";
+      paper.style.maxWidth = "none";
       const panel = document.getElementById("card-tool-panel");
       const backgroundInput = document.getElementById("card-background-image-input");
       let activeTool = "";
@@ -748,7 +750,7 @@ export function startApplication(teacherRepository, updateService) {
           bold: field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }),
           align: field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) + field("typography.wordSpacing", "توزيع الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.25em","متوسط"],["0.5em","واسع"]] }) + field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
           layout: field("layout.widthMode", "العرض", "select", card.layout.widthMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.width", "العرض (ملم)", "number", card.layout.width, { min: 10, max: paperWidthMm, step: 1 }) + field("layout.heightMode", "الارتفاع", "select", card.layout.heightMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.height", "الارتفاع (ملم)", "number", card.layout.height, { min: 5, max: 300, step: 1 }),
-          padding: ["top","right","bottom","left"].map((side) => field("padding." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", p[side], {min:0,max:100})).join(""),
+          padding: ["top","right","bottom","left"].map((side) => field("padding." + side, ({top:"أعلى (ملم)",right:"يمين (ملم)",bottom:"أسفل (ملم)",left:"يسار (ملم)"})[side], "number", p[side], {min:0,max:100})).join(""),
           margin: ["top","right","bottom","left"].map((side) => field("margin." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", m[side], {min:0,max:100})).join("")
         };
         panel.innerHTML = (panels[activeTool] || "") + '<button type="button" class="card-panel-close" data-card-tool="close" aria-label="إغلاق الأدوات" title="إغلاق"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';
@@ -781,8 +783,8 @@ export function startApplication(teacherRepository, updateService) {
           element.style.backgroundColor = card.backgroundColor;
           if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
           element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + card.border.color : "none";
-          element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"px").join(" ");
-          element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"px").join(" ");
+          element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
+          element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
           element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
           element.style.minWidth = card.layout.widthMode === "auto" ? "30mm" : "0";
           element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
@@ -809,8 +811,9 @@ export function startApplication(teacherRepository, updateService) {
             element.append(image);
           }
           element.addEventListener("click", () => {
+            if (selectedCardId === card.id) return;
             selectedCardId = card.id;
-            renderCards();
+            paper.querySelectorAll(".header-design-card").forEach((item) => item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
             renderToolPanel();
           });
           element.addEventListener("dragstart", (event) => { draggedCardId = card.id; event.dataTransfer.effectAllowed = "move"; });
@@ -859,6 +862,11 @@ export function startApplication(teacherRepository, updateService) {
           renderToolPanel();
         }
       }));
+      panel.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-card-tool]");
+        if (button?.dataset.cardTool === "choose-background-image") backgroundInput.click();
+        if (button?.dataset.cardTool === "close") { activeTool = ""; renderToolPanel(); }
+      });
       panel.addEventListener("change", (event) => {
         if (event.target.matches("[data-card-field]")) applyCardField(event.target);
       });
@@ -972,8 +980,8 @@ export function startApplication(teacherRepository, updateService) {
       element.style.backgroundSize = "cover";
       element.style.backgroundPosition = "center";
       element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + card.border.color : "none";
-      element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"px").join(" ");
-      element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"px").join(" ");
+      element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
+      element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
       element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
       element.style.minWidth = card.layout.widthMode === "auto" ? "30mm" : "0";
       element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
