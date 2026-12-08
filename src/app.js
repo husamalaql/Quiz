@@ -469,77 +469,63 @@ export function startApplication(teacherRepository, updateService) {
       };
     }
 
+    /* يحول بيانات الترويسة القديمة إلى بطاقات مستقلة ويحافظ على محتواها وتنسيقاتها. */
     function normalizeStartHeader(source) {
-      const defaults = createDefaultStartHeader();
       const value = source && typeof source === "object" ? source : {};
-      const count = Math.max(1, Math.min(8, Number(value.columnCount) || defaults.columnCount));
-      const columns = Array.from({ length: count }, (_, columnIndex) => {
-        const savedColumn = value.columns?.[columnIndex];
-        const savedRows = Array.isArray(savedColumn?.rows) ? savedColumn.rows : [];
-        const rowCount = Math.max(1, Math.min(8, savedRows.length || 1));
-        return {
-          rows: Array.from({ length: rowCount }, (_, rowIndex) => {
-            const savedCell = savedRows[rowIndex] || {};
-            return {
-              type: savedCell.type === "image" && savedCell.imageDataUrl ? "image" : "text",
-              text: String(savedCell.text || ""),
-              imageDataUrl: String(savedCell.imageDataUrl || ""),
-              border: {
-                enabled: savedCell.border?.enabled !== false,
-                color: /^#[0-9a-f]{6}$/i.test(savedCell.border?.color || "") ? savedCell.border.color : "#9aa8ba"
-              },
-              typography: {
-                fontSize: Math.max(6, Math.min(96, Number(savedCell.typography?.fontSize) || Number(value.typography?.fontSize) || 14)),
-                fontWeight: ["400", "500", "600", "700", "800"].includes(String(savedCell.typography?.fontWeight || value.typography?.fontWeight))
-                  ? String(savedCell.typography?.fontWeight || value.typography?.fontWeight) : "400",
-                lineHeight: Math.max(0.8, Math.min(3, Number(savedCell.typography?.lineHeight) || Number(value.typography?.lineHeight) || 1.4))
-              },
-              textMargins: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [
-                side, savedCell.textMargins?.[side] === undefined
-                  ? (value.textMargins?.[side] === undefined ? defaults.textMargins[side] : Math.max(0, Math.min(100, Number(value.textMargins[side]) || 0)))
-                  : Math.max(0, Math.min(100, Number(savedCell.textMargins[side]) || 0))
-              ])),
-              textStyle: {
-                fontFamily: ["Arial", "Tahoma", "Amiri", "Cairo", "Traditional Arabic", "Times New Roman"].includes(savedCell.textStyle?.fontFamily) ? savedCell.textStyle.fontFamily : "Arial",
-                color: /^#[0-9a-f]{6}$/i.test(savedCell.textStyle?.color || "") ? savedCell.textStyle.color : "#202b3c",
-                backgroundColor: /^#[0-9a-f]{6}$/i.test(savedCell.textStyle?.backgroundColor || "") ? savedCell.textStyle.backgroundColor : "#ffffff",
-                textBackground: /^#[0-9a-f]{6}$/i.test(savedCell.textStyle?.textBackground || "") ? savedCell.textStyle.textBackground : "#ffffff",
-                bold: Boolean(savedCell.textStyle?.bold || Number(savedCell.typography?.fontWeight) >= 600),
-                italic: Boolean(savedCell.textStyle?.italic), underline: Boolean(savedCell.textStyle?.underline),
-                lineThrough: Boolean(savedCell.textStyle?.lineThrough),
-                textAlign: ["right", "center", "left", "justify"].includes(savedCell.textStyle?.textAlign) ? savedCell.textStyle.textAlign : "right",
-                direction: savedCell.textStyle?.direction === "ltr" ? "ltr" : "rtl",
-                textIndent: Math.max(0, Math.min(120, Number(savedCell.textStyle?.textIndent) || 0))
-              },
-              border: {
-                enabled: savedCell.border?.enabled !== false,
-                color: /^#[0-9a-f]{6}$/i.test(savedCell.border?.color || "") ? savedCell.border.color : "#9aa8ba",
-                width: [1, 2, 3, 4].includes(Number(savedCell.border?.width)) ? Number(savedCell.border.width) : 1,
-                style: ["solid", "dashed", "dotted", "double"].includes(savedCell.border?.style) ? savedCell.border.style : "solid"
-              },
-              layout: {
-                minHeightMm: Math.max(0, Math.min(300, Number(savedCell.layout?.minHeightMm) || 0)),
-                verticalAlign: ["flex-start", "center", "flex-end"].includes(savedCell.layout?.verticalAlign) ? savedCell.layout.verticalAlign : "flex-start"
-              }
-            };
-          })
-        };
-      });
-      return {
-        columnCount: count,
-        columns,
-        typography: {
-          fontSize: Math.max(6, Math.min(96, Number(value.typography?.fontSize) || 14)),
-          fontWeight: ["400", "500", "600", "700", "800"].includes(String(value.typography?.fontWeight))
-            ? String(value.typography.fontWeight) : "400",
-          lineHeight: Math.max(0.8, Math.min(3, Number(value.typography?.lineHeight) || 1.4))
+      const legacyCards = (value.columns || []).flatMap((column) => (column.rows || []).map((cell) => ({
+        text: String(cell.text || ""),
+        contentImageDataUrl: cell.type === "image" ? String(cell.imageDataUrl || "") : "",
+        backgroundColor: cell.textStyle?.backgroundColor || "#ffffff",
+        backgroundImageDataUrl: "",
+        border: {
+          enabled: cell.border?.enabled !== false,
+          color: cell.border?.color || "#9aa8ba",
+          width: [1, 2, 3, 4].includes(Number(cell.border?.width)) ? Number(cell.border.width) : 1,
+          style: ["solid", "dashed", "dotted", "double"].includes(cell.border?.style) ? cell.border.style : "solid"
         },
-        textMargins: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [
-          side, value.textMargins?.[side] === undefined
-            ? defaults.textMargins[side]
-            : Math.max(0, Math.min(100, Number(value.textMargins[side]) || 0))
-        ]))
-      };
+        typography: {
+          fontSize: Math.max(6, Math.min(96, Number(cell.typography?.fontSize) || 14)),
+          fontWeight: ["400", "500", "600", "700", "800"].includes(String(cell.typography?.fontWeight)) ? String(cell.typography.fontWeight) : (cell.textStyle?.bold ? "700" : "400"),
+          direction: cell.textStyle?.direction === "ltr" ? "ltr" : "rtl",
+          color: /^#[0-9a-f]{6}$/i.test(cell.textStyle?.color || "") ? cell.textStyle.color : "#202b3c",
+          textAlign: ["right", "center", "left", "justify"].includes(cell.textStyle?.textAlign) ? cell.textStyle.textAlign : "right",
+          wordSpacing: "normal"
+        },
+        layout: { widthMode: "auto", width: 60, heightMode: "auto", height: 20 },
+        padding: { top: 6, right: 6, bottom: 6, left: 6 },
+        margin: { top: 2, right: 2, bottom: 2, left: 2 }
+      })));
+      const sourceCards = Array.isArray(value.cards) ? value.cards : legacyCards;
+      const cards = sourceCards.map((card, index) => ({
+        id: String(card.id || "card-" + (index + 1)),
+        text: String(card.text || ""),
+        contentImageDataUrl: String(card.contentImageDataUrl || ""),
+        backgroundColor: /^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff",
+        backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
+        border: {
+          enabled: card.border?.enabled !== false,
+          color: /^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba",
+          width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
+          style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
+        },
+        typography: {
+          fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
+          fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
+          direction: card.typography?.direction === "ltr" ? "ltr" : "rtl",
+          color: /^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c",
+          textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
+          wordSpacing: ["normal", "0.25em", "0.5em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
+        },
+        layout: {
+          widthMode: card.layout?.widthMode === "fixed" ? "fixed" : "auto",
+          width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
+          heightMode: card.layout?.heightMode === "fixed" ? "fixed" : "auto",
+          height: Math.max(5, Math.min(300, Number(card.layout?.height) || 20))
+        },
+        padding: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.padding?.[side]) || 0))])),
+        margin: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.margin?.[side]) || 0))]))
+      }));
+      return { cards };
     }
 
     const templateData = savedTemplate ? {
@@ -688,387 +674,226 @@ export function startApplication(teacherRepository, updateService) {
     function renderStartHeaderEditor() {
       const headerData = normalizeStartHeader(templateData.startHeader);
       templateData.startHeader = headerData;
-      let selectedCell = { column: 0, row: 0 };
+      let selectedCardId = headerData.cards[0]?.id || null;
       const paperWidthMm = ({ A3: 297, A4: 210, A5: 148 })[templateData.paperSize] || 210;
+      const icons = {
+        add: '<path d="M12 5v14M5 12h14"/>',
+        remove: '<path d="M5 12h14"/>',
+        border: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h18M3 16h18"/>',
+        background: '<path d="M4 4h16v16H4z"/><path d="m4 16 5-5 4 4 3-3 4 4"/>',
+        image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+        text: '<path d="M4 5h16M12 5v14M8 19h8"/>',
+        layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+        padding: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/>',
+        margin: '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M2 6V2h4M18 2h4v4M22 18v4h-4M6 22H2v-4"/>',
+        align: '<path d="M4 5h16M4 9h10M4 13h16M4 17h10M4 21h16"/>',
+        bold: '<path d="M7 4h7a4 4 0 0 1 0 8H7zM7 12h8a4 4 0 0 1 0 8H7z"/>'
+      };
+      const iconButton = (action, title, path, extra = "") => '<button type="button" class="card-tool-icon ' + extra + '" data-card-tool="' + action + '" title="' + title + '" aria-label="' + title + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg></button>';
       app.className = "template-start-header-page";
       app.innerHTML = `
         <header class="settings-toolbar start-header-topbar">
           <button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ الترويسة" title="حفظ الترويسة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
           </button>
-          <h1>تحرير ترويسة البداية</h1>
+          <h1>تصميم بطاقات الترويسة</h1>
           <button class="dashboard-toolbar-button" id="start-header-back" type="button" aria-label="العودة" title="العودة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        <nav class="start-header-ribbon" aria-label="شريط أدوات تحرير الترويسة">
-          <div class="start-header-tabs" role="tablist" aria-label="تبويبات الأدوات">
-            <button type="button" class="start-header-tab is-active" data-ribbon-tab="home" role="tab" aria-selected="true">الصفحة الرئيسية</button>
-            <button type="button" class="start-header-tab" data-ribbon-tab="insert" role="tab" aria-selected="false">إدراج</button>
-            <button type="button" class="start-header-tab" data-ribbon-tab="layout" role="tab" aria-selected="false">تخطيط</button>
-            <button type="button" class="start-header-tab" data-ribbon-tab="design" role="tab" aria-selected="false">تصميم الجدول</button>
+        <nav class="card-designer-toolbar" aria-label="أدوات البطاقات">
+          <div class="card-toolbar-actions">
+            ${iconButton("add", "إضافة بطاقة", icons.add, "card-tool-primary")}
+            ${iconButton("remove", "حذف البطاقة المحددة", icons.remove)}
+            <span class="card-toolbar-divider"></span>
+            ${iconButton("border", "إعدادات الإطار", icons.border)}
+            ${iconButton("background", "خلفية البطاقة", icons.background)}
+            ${iconButton("image", "صورة خلفية البطاقة", icons.image)}
+            ${iconButton("text", "تنسيق النص", icons.text)}
+            ${iconButton("bold", "سماكة الخط", icons.bold)}
+            ${iconButton("align", "اتجاه ومحاذاة النص", icons.align)}
+            ${iconButton("layout", "العرض والارتفاع", icons.layout)}
+            ${iconButton("padding", "المسافة الداخلية", icons.padding)}
+            ${iconButton("margin", "المسافة الخارجية", icons.margin)}
           </div>
-          <div class="start-header-tab-panel" data-ribbon-panel="home">
-            <section class="start-header-ribbon-group start-header-clipboard-group">
-              <div class="start-header-ribbon-controls">
-                <button class="start-header-large-tool" type="button" data-clear-format title="مسح تنسيق الخلية">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11l5 5-8 8H5l-3-3 8-8H3V5Zm7 3-5 5 2 2 5-5-2-2Zm6.5 7.5 5 5-1.5 1.5-5-5 1.5-1.5Z"/></svg><span>مسح التنسيق</span>
-                </button>
-              </div>
-              <span class="start-header-ribbon-caption">الحافظة</span>
-            </section>
-            <section class="start-header-ribbon-group start-header-font-group">
-              <div class="start-header-ribbon-controls start-header-font-controls">
-                <label class="start-header-tool-field start-header-font-name">نوع الخط
-                  <select id="start-header-font-family">
-                    <option value="Arial">Arial</option><option value="Tahoma">Tahoma</option><option value="Amiri">Amiri</option><option value="Cairo">Cairo</option><option value="Traditional Arabic">Traditional Arabic</option><option value="Times New Roman">Times New Roman</option>
-                  </select>
-                </label>
-                <div class="start-header-font-size-control" aria-label="حجم الخط">
-                  <button type="button" data-font-size-step="-1" title="تصغير حجم الخط" aria-label="تصغير حجم الخط">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
-                  </button>
-                  <input id="start-header-font-size" type="number" min="6" max="96" aria-label="حجم الخط">
-                  <button type="button" data-font-size-step="1" title="تكبير حجم الخط" aria-label="تكبير حجم الخط">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                  </button>
-                </div>
-                <div class="start-header-format-buttons start-header-font-format">
-                  <button type="button" data-format="bold" title="عريض" aria-label="عريض"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h7a5 5 0 0 1 2.8 9.1A5 5 0 0 1 14 22H6V4Zm3 3v5h4a2.5 2.5 0 0 0 0-5H9Zm0 8v4h5a2 2 0 0 0 0-4H9Z"/></svg></button>
-                  <button type="button" data-format="italic" title="مائل" aria-label="مائل"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v2h-2.5L13 19H16v2H6v-2h3l5.5-14H11V3h3Z"/></svg></button>
-                  <button type="button" data-format="underline" title="تسطير" aria-label="تسطير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3v8a3 3 0 0 0 6 0V3h3v8a6 6 0 0 1-12 0V3ZM4 20h16v2H4z"/></svg></button>
-                  <button type="button" data-format="lineThrough" title="يتوسطه خط" aria-label="يتوسطه خط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v2H4zM8 4h8v2H8zM7 18h10v2H7z"/></svg></button>
-                </div>
-                <label class="start-header-tool-color start-header-color-tool">لون الخط<input id="start-header-text-color" type="color" aria-label="لون الخط"></label>
-                <label class="start-header-tool-color start-header-color-tool">تمييز النص<input id="start-header-text-background" type="color" aria-label="لون تمييز النص"></label>
-              </div>
-              <span class="start-header-ribbon-caption">الخط</span>
-            </section>
-            <section class="start-header-ribbon-group start-header-paragraph-group">
-              <div class="start-header-ribbon-controls">
-                <div class="start-header-format-buttons start-header-align-buttons" aria-label="محاذاة النص">
-                  <button type="button" data-align="right" title="محاذاة لليمين" aria-label="محاذاة لليمين"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm6 4h12v2H9zm-6 4h18v2H3zm6 4h12v2H9zm-6 4h18v2H3z"/></svg></button>
-                  <button type="button" data-align="center" title="توسيط" aria-label="توسيط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm4 4h10v2H7zm-4 4h18v2H3zm4 4h10v2H7zm-4 4h18v2H3z"/></svg></button>
-                  <button type="button" data-align="left" title="محاذاة لليسار" aria-label="محاذاة لليسار"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zM3 8h12v2H3zm0 4h18v2H3zm0 4h12v2H3zm0 4h18v2H3z"/></svg></button>
-                  <button type="button" data-align="justify" title="ضبط" aria-label="ضبط"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3zm0 4h18v2H3zm0 4h18v2H3zm0 4h18v2H3zm0 4h18v2H3z"/></svg></button>
-                </div>
-                <label class="start-header-tool-field">اتجاه النص<select id="start-header-text-direction"><option value="rtl">يمين إلى يسار</option><option value="ltr">يسار إلى يمين</option></select></label>
-                <label class="start-header-tool-field">تباعد الأسطر<select id="start-header-line-height"><option value="1">مفرد</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">مزدوج</option><option value="2.5">2.5</option></select></label>
-                <div class="start-header-indent-tools" aria-label="مسافة بادئة">
-                  <button type="button" data-indent="-1" title="تقليل المسافة البادئة" aria-label="تقليل المسافة البادئة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 4h11v2H3zm0 4h18v2H3zm0 4h11v2H3zm0 4h18v2H3zM3 10l5 3-5 3v-6Z"/></svg></button>
-                  <button type="button" data-indent="1" title="زيادة المسافة البادئة" aria-label="زيادة المسافة البادئة"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 4h11v2H3zm0 4h18v2H3zm0 4h11v2H3zm0 4h18v2H3zM8 10l-5 3 5 3v-6Z"/></svg></button>
-                </div>
-              </div>
-              <span class="start-header-ribbon-caption">فقرة</span>
-            </section>
-          </div>
-          <div class="start-header-tab-panel" data-ribbon-panel="insert" hidden>
-            <section class="start-header-ribbon-group">
-              <div class="start-header-ribbon-controls">
-                <button class="start-header-large-tool" id="start-header-image-button" type="button" title="إدراج صورة من الجهاز"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2ZM5 5h14v9l-3.5-3.5-4 4L9 12l-4 5V5Zm3 4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg><span>صورة</span></button>
-                <button class="start-header-large-tool" id="start-header-text-button" type="button" title="تحويل الخلية إلى نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v3H4zm6 5h4v11h-4zm-4 0h12v2H6z"/></svg><span>نص</span></button>
-                <input id="start-header-image-input" type="file" accept="image/*" hidden>
-              </div><span class="start-header-ribbon-caption">الصور والنص</span>
-            </section>
-            <section class="start-header-ribbon-group">
-              <div class="start-header-ribbon-controls">
-                <label class="start-header-tool-field">عدد الأعمدة<input id="start-header-column-count" type="number" min="1" max="8"></label>
-                <label class="start-header-tool-field">صفوف العمود<input id="start-header-row-count" type="number" min="1" max="8"></label>
-              </div><span class="start-header-ribbon-caption">بنية الجدول</span>
-            </section>
-          </div>
-          <div class="start-header-tab-panel" data-ribbon-panel="layout" hidden>
-            <section class="start-header-ribbon-group">
-              <div class="start-header-ribbon-controls">
-                <label class="start-header-tool-field">علوي (ملم)<input data-text-margin="top" type="number" min="0" max="100"></label>
-                <label class="start-header-tool-field">سفلي (ملم)<input data-text-margin="bottom" type="number" min="0" max="100"></label>
-                <label class="start-header-tool-field">أيمن (ملم)<input data-text-margin="right" type="number" min="0" max="100"></label>
-                <label class="start-header-tool-field">أيسر (ملم)<input data-text-margin="left" type="number" min="0" max="100"></label>
-              </div><span class="start-header-ribbon-caption">هوامش الخلية</span>
-            </section>
-            <section class="start-header-ribbon-group">
-              <div class="start-header-ribbon-controls">
-                <label class="start-header-tool-field">ارتفاع الصف (ملم)<input id="start-header-cell-height" type="number" min="0" max="300" step="1"></label>
-                <label class="start-header-tool-field">محاذاة رأسية<select id="start-header-vertical-align"><option value="flex-start">أعلى</option><option value="center">وسط</option><option value="flex-end">أسفل</option></select></label>
-              </div><span class="start-header-ribbon-caption">حجم ومحاذاة الخلية</span>
-            </section>
-          </div>
-          <div class="start-header-tab-panel" data-ribbon-panel="design" hidden>
-            <section class="start-header-ribbon-group">
-              <div class="start-header-ribbon-controls">
-                <label class="start-header-tool-check"><input id="start-header-border-enabled" type="checkbox"> إظهار الحدود</label>
-                <label class="start-header-tool-field">نمط الحدود<select id="start-header-border-style"><option value="solid">متصل</option><option value="dashed">متقطع</option><option value="dotted">منقط</option><option value="double">مزدوج</option></select></label>
-                <label class="start-header-tool-color">لون الحدود<input id="start-header-border-color" type="color"></label>
-                <label class="start-header-tool-field">سماكة الحدود<select id="start-header-border-width"><option value="1">رفيع</option><option value="2">متوسط</option><option value="3">عريض</option><option value="4">سميك</option></select></label>
-                <label class="start-header-tool-color">تظليل الخلية<input id="start-header-cell-background" type="color"></label>
-              </div><span class="start-header-ribbon-caption">حدود وتظليل</span>
-            </section>
-          </div>
+          <div class="card-tool-panel" id="card-tool-panel" hidden></div>
+          <input id="card-background-image-input" type="file" accept="image/*" hidden>
         </nav>
-        <main class="start-header-workspace">
-          <div class="start-header-paper-scroll"><div class="start-header-paper" id="start-header-paper" aria-label="ورقة الترويسة"></div></div>
-          <p class="start-header-selection-hint" id="start-header-selection-hint">حدد خلية من الورقة لتعديل محتواها وتنسيقها.</p>
+        <main class="card-designer-workspace">
+          <div class="card-designer-paper-scroll">
+            <section class="card-designer-paper" id="card-designer-paper" aria-label="مساحة تصميم الترويسة"></section>
+          </div>
+          <p class="card-designer-hint">أضف البطاقات وحدد بطاقة لتعديل خصائصها. اسحب البطاقات لتغيير ترتيبها.</p>
         </main>`;
-
-      const paper = document.getElementById("start-header-paper");
-      const columnCountInput = document.getElementById("start-header-column-count");
-      const rowCountInput = document.getElementById("start-header-row-count");
-      const fontFamilyInput = document.getElementById("start-header-font-family");
-      const fontSizeInput = document.getElementById("start-header-font-size");
-      const textColorInput = document.getElementById("start-header-text-color");
-      const textBackgroundInput = document.getElementById("start-header-text-background");
-      const textDirectionInput = document.getElementById("start-header-text-direction");
-      const lineHeightInput = document.getElementById("start-header-line-height");
-      const borderEnabledInput = document.getElementById("start-header-border-enabled");
-      const borderColorInput = document.getElementById("start-header-border-color");
-      const borderWidthInput = document.getElementById("start-header-border-width");
-      const cellBackgroundInput = document.getElementById("start-header-cell-background");
-      const borderStyleInput = document.getElementById("start-header-border-style");
-      const cellHeightInput = document.getElementById("start-header-cell-height");
-      const verticalAlignInput = document.getElementById("start-header-vertical-align");
-      const imageInput = document.getElementById("start-header-image-input");
-      const marginInputs = [...app.querySelectorAll("[data-text-margin]")];
-
-      /* يجهز خصائص تنسيق الخلية مع دعم بيانات القوالب القديمة. */
-      function getCellStyle(cell) {
-        if (!cell.typography) cell.typography = { ...headerData.typography };
-        if (!cell.textMargins) cell.textMargins = { ...headerData.textMargins };
-        if (!cell.textStyle) cell.textStyle = {
-          fontFamily: "Arial", color: "#202b3c", backgroundColor: "#ffffff", textBackground: "#ffffff",
-          bold: Number(cell.typography.fontWeight) >= 600, italic: false, underline: false,
-          lineThrough: false, textAlign: "right", direction: "rtl"
+      const paper = document.getElementById("card-designer-paper");
+      const panel = document.getElementById("card-tool-panel");
+      const backgroundInput = document.getElementById("card-background-image-input");
+      let activeTool = "";
+      let draggedCardId = null;
+      const selectedCard = () => headerData.cards.find((card) => card.id === selectedCardId) || null;
+      const field = (key, label, type, value, options = {}) => {
+        if (type === "select") return '<label class="card-panel-field">' + label + '<select data-card-field="' + key + '">' + options.items.map(([v,t]) => '<option value="' + v + '"' + (String(v) === String(value) ? " selected" : "") + '>' + t + '</option>').join("") + '</select></label>';
+        return '<label class="card-panel-field">' + label + '<input data-card-field="' + key + '" type="' + type + '" value="' + String(value ?? "") + '"' + (options.min !== undefined ? ' min="' + options.min + '"' : "") + (options.max !== undefined ? ' max="' + options.max + '"' : "") + (options.step ? ' step="' + options.step + '"' : "") + '></label>';
+      };
+      const colorField = (key, title, value) => '<label class="card-panel-color" title="' + title + '"><input data-card-field="' + key + '" type="color" value="' + value + '" aria-label="' + title + '"></label>';
+      function renderToolPanel() {
+        const card = selectedCard();
+        if (!activeTool || !card) { panel.hidden = true; panel.innerHTML = ""; return; }
+        panel.hidden = false;
+        const p = card.padding, m = card.margin;
+        const panels = {
+          border: colorField("border.color", "لون الإطار", card.border.color) + field("border.width", "سماكة الإطار", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) + field("border.style", "نمط الإطار", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }),
+          background: colorField("backgroundColor", "لون خلفية البطاقة", card.backgroundColor) + iconButton("choose-background-image", "استيراد صورة للخلفية", icons.image),
+          text: field("typography.fontSize", "حجم النص", "number", card.typography.fontSize, { min: 6, max: 96 }) + colorField("typography.color", "لون النص", card.typography.color) + field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) + field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
+          bold: field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }),
+          align: field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) + field("typography.wordSpacing", "توزيع الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.25em","متوسط"],["0.5em","واسع"]] }) + field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
+          layout: field("layout.widthMode", "العرض", "select", card.layout.widthMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.width", "العرض (ملم)", "number", card.layout.width, { min: 10, max: paperWidthMm, step: 1 }) + field("layout.heightMode", "الارتفاع", "select", card.layout.heightMode, { items: [["auto","حسب المحتوى"],["fixed","قيمة محددة"]] }) + field("layout.height", "الارتفاع (ملم)", "number", card.layout.height, { min: 5, max: 300, step: 1 }),
+          padding: ["top","right","bottom","left"].map((side) => field("padding." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", p[side], {min:0,max:100})).join(""),
+          margin: ["top","right","bottom","left"].map((side) => field("margin." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", m[side], {min:0,max:100})).join("")
         };
-        if (cell.border.width === undefined) cell.border.width = 1;
-        if (!cell.layout) cell.layout = { minHeightMm: 0, verticalAlign: "flex-start" };
-        return cell;
+        panel.innerHTML = (panels[activeTool] || "") + '<button type="button" class="card-panel-close" data-card-tool="close" aria-label="إغلاق الأدوات" title="إغلاق"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>';
       }
-      function getSelectedCell() { return headerData.columns[selectedCell.column]?.rows[selectedCell.row] || null; }
-      function setTab(tab) {
-        app.querySelectorAll("[data-ribbon-tab]").forEach((button) => {
-          const active = button.dataset.ribbonTab === tab;
-          button.classList.toggle("is-active", active);
-          button.setAttribute("aria-selected", String(active));
-        });
-        app.querySelectorAll("[data-ribbon-panel]").forEach((panel) => { panel.hidden = panel.dataset.ribbonPanel !== tab; });
+      function applyCardField(input) {
+        const card = selectedCard();
+        if (!card) return;
+        const parts = input.dataset.cardField.split(".");
+        let target = card;
+        for (const part of parts.slice(0, -1)) target = target[part];
+        const key = parts[parts.length - 1];
+        let value = input.type === "number" ? Number(input.value) : input.value;
+        if (input.type === "number" && !Number.isFinite(value)) return;
+        target[key] = value;
+        if (parts[0] === "layout") {
+          card.layout.width = Math.max(10, Math.min(paperWidthMm, Number(card.layout.width) || 60));
+          card.layout.height = Math.max(5, Math.min(300, Number(card.layout.height) || 20));
+        }
+        if (input.dataset.cardField === "backgroundColor") card.backgroundImageDataUrl = "";
+        renderCards();
+        renderToolPanel();
       }
-
-      /* يزامن أدوات الشريط مع خصائص الخلية النشطة. */
-      function selectCell(columnIndex, rowIndex) {
-        selectedCell = { column: columnIndex, row: rowIndex };
-        const cell = getCellStyle(getSelectedCell());
-        if (!cell) return;
-        columnCountInput.value = String(headerData.columnCount);
-        rowCountInput.value = String(headerData.columns[columnIndex].rows.length);
-        fontFamilyInput.value = cell.textStyle.fontFamily;
-        fontSizeInput.value = String(cell.typography.fontSize);
-        textColorInput.value = cell.textStyle.color;
-        textBackgroundInput.value = cell.textStyle.textBackground || "#ffffff";
-        textDirectionInput.value = cell.textStyle.direction;
-        lineHeightInput.value = String(cell.typography.lineHeight);
-        marginInputs.forEach((input) => { input.value = String(cell.textMargins[input.dataset.textMargin] ?? 6); });
-        borderEnabledInput.checked = cell.border.enabled;
-        borderColorInput.value = cell.border.color;
-        borderWidthInput.value = String(cell.border.width || 1);
-        cellBackgroundInput.value = cell.textStyle.backgroundColor || "#ffffff";
-        borderStyleInput.value = cell.border.style || "solid";
-        cellHeightInput.value = String(cell.layout.minHeightMm || 0);
-        verticalAlignInput.value = cell.layout.verticalAlign || "flex-start";
-        paper.querySelectorAll(".start-header-sheet-cell").forEach((element) => element.classList.toggle("is-selected",
-          Number(element.dataset.column) === columnIndex && Number(element.dataset.row) === rowIndex));
-        app.querySelectorAll("[data-format]").forEach((button) => button.classList.toggle("is-pressed", Boolean(cell.textStyle[button.dataset.format])));
-        app.querySelectorAll("[data-align]").forEach((button) => button.classList.toggle("is-pressed", cell.textStyle.textAlign === button.dataset.align));
-        document.getElementById("start-header-selection-hint").textContent = "الخلية المحددة: العمود " + (columnIndex + 1) + "، الصف " + (rowIndex + 1);
-      }
-
-      /* يطبق الخط والفقرة والهوامش والحدود على الخلية. */
-      function applyCellPresentation(cell, cellElement, editor) {
-        cellElement.style.border = cell.border.enabled ? cell.border.width + "px " + (cell.border.style || "solid") + " " + cell.border.color : "1px solid transparent";
-        cellElement.style.backgroundColor = cell.textStyle.backgroundColor || "#ffffff";
-        cellElement.style.minHeight = cell.layout?.minHeightMm > 0 ? cell.layout.minHeightMm + "mm" : "0";
-        cellElement.style.alignItems = cell.layout?.verticalAlign || "flex-start";
-        cellElement.style.padding = [cell.textMargins.top, cell.textMargins.right, cell.textMargins.bottom, cell.textMargins.left]
-          .map((value) => value * 96 / 25.4 + "px").join(" ");
-        if (!editor) return;
-        editor.style.fontFamily = cell.textStyle.fontFamily;
-        editor.style.fontSize = cell.typography.fontSize + "px";
-        editor.style.fontWeight = cell.textStyle.bold ? "700" : "400";
-        editor.style.fontStyle = cell.textStyle.italic ? "italic" : "normal";
-        editor.style.textDecoration = [cell.textStyle.underline ? "underline" : "", cell.textStyle.lineThrough ? "line-through" : ""].filter(Boolean).join(" ") || "none";
-        editor.style.color = cell.textStyle.color;
-        editor.style.backgroundColor = cell.textStyle.textBackground || "transparent";
-        editor.style.textAlign = cell.textStyle.textAlign;
-        editor.style.direction = cell.textStyle.direction;
-        editor.style.lineHeight = String(cell.typography.lineHeight);
-        editor.style.textIndent = Math.max(0, Number(cell.textStyle.textIndent) || 0) + "px";
-      }
-      /* يجعل ارتفاع محرر النص تلقائياً وفق النص المكتوب. */
-      function resizeEditor(editor) {
-        editor.style.height = "auto";
-        editor.style.height = Math.max(editor.scrollHeight, 24) + "px";
-      }
-      function renderSheet() {
-        paper.replaceChildren();
-        paper.style.width = paperWidthMm + "mm";
-        paper.style.minWidth = paperWidthMm + "mm";
-        paper.style.gridTemplateColumns = "repeat(" + headerData.columnCount + ", minmax(0, 1fr))";
-        headerData.columns.forEach((column, columnIndex) => {
-          const columnElement = document.createElement("div");
-          columnElement.className = "start-header-sheet-column";
-          column.rows.forEach((cell, rowIndex) => {
-            getCellStyle(cell);
-            const cellElement = document.createElement("div");
-            cellElement.className = "start-header-sheet-cell";
-            cellElement.dataset.column = String(columnIndex);
-            cellElement.dataset.row = String(rowIndex);
-            let editor = null;
-            if (cell.type === "image" && cell.imageDataUrl) {
-              const image = document.createElement("img");
-              image.className = "start-header-sheet-image";
-              image.src = cell.imageDataUrl;
-              image.alt = "صورة الخلية";
-              cellElement.append(image);
-            } else {
-              editor = document.createElement("div");
-              editor.className = "start-header-sheet-text";
-              editor.contentEditable = "true";
-              editor.setAttribute("role", "textbox");
-              editor.setAttribute("aria-multiline", "true");
-              editor.setAttribute("aria-label", "محتوى العمود " + (columnIndex + 1) + " الصف " + (rowIndex + 1));
-              editor.textContent = cell.text;
-              editor.dataset.placeholder = "اكتب هنا";
-              editor.addEventListener("focus", () => selectCell(columnIndex, rowIndex));
-              editor.addEventListener("input", () => { cell.text = editor.innerText.replace(/\n$/, ""); resizeEditor(editor); });
-              cellElement.append(editor);
-            }
-            applyCellPresentation(cell, cellElement, editor);
-            if (editor) requestAnimationFrame(() => resizeEditor(editor));
-            cellElement.addEventListener("pointerdown", () => selectCell(columnIndex, rowIndex));
-            columnElement.append(cellElement);
+      function renderCards() {
+        paper.innerHTML = "";
+        headerData.cards.forEach((card) => {
+          const element = document.createElement("article");
+          element.className = "header-design-card" + (card.id === selectedCardId ? " is-selected" : "");
+          element.dataset.cardId = card.id;
+          element.draggable = true;
+          element.style.backgroundColor = card.backgroundColor;
+          if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
+          element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + card.border.color : "none";
+          element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"px").join(" ");
+          element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"px").join(" ");
+          element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
+          element.style.minWidth = card.layout.widthMode === "auto" ? "30mm" : "0";
+          element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
+          element.style.color = card.typography.color;
+          element.style.fontSize = card.typography.fontSize + "px";
+          element.style.fontWeight = card.typography.fontWeight;
+          element.style.direction = card.typography.direction;
+          element.style.textAlign = card.typography.textAlign;
+          element.style.wordSpacing = card.typography.wordSpacing;
+          const content = document.createElement("div");
+          content.className = "header-design-card-content";
+          content.contentEditable = "true";
+          content.setAttribute("role","textbox");
+          content.setAttribute("aria-multiline","true");
+          content.setAttribute("data-placeholder","اكتب محتوى البطاقة");
+          content.textContent = card.text;
+          content.addEventListener("input", () => { card.text = content.innerText; });
+          element.append(content);
+          if (card.contentImageDataUrl) {
+            const image = document.createElement("img");
+            image.className = "header-design-card-content-image";
+            image.src = card.contentImageDataUrl;
+            image.alt = "";
+            element.append(image);
+          }
+          element.addEventListener("click", () => {
+            selectedCardId = card.id;
+            renderCards();
+            renderToolPanel();
           });
-          paper.append(columnElement);
+          element.addEventListener("dragstart", (event) => { draggedCardId = card.id; event.dataTransfer.effectAllowed = "move"; });
+          element.addEventListener("dragover", (event) => event.preventDefault());
+          element.addEventListener("drop", (event) => {
+            event.preventDefault();
+            if (!draggedCardId || draggedCardId === card.id) return;
+            const from = headerData.cards.findIndex((item) => item.id === draggedCardId);
+            const to = headerData.cards.findIndex((item) => item.id === card.id);
+            const [moved] = headerData.cards.splice(from, 1);
+            headerData.cards.splice(to, 0, moved);
+            draggedCardId = null;
+            renderCards();
+          });
+          paper.append(element);
         });
-        selectCell(Math.min(selectedCell.column, headerData.columns.length - 1),
-          Math.min(selectedCell.row, headerData.columns[Math.min(selectedCell.column, headerData.columns.length - 1)].rows.length - 1));
+        if (!headerData.cards.length) {
+          const empty = document.createElement("p");
+          empty.className = "card-designer-empty";
+          empty.textContent = "أضف بطاقة لبدء تصميم الترويسة.";
+          paper.append(empty);
+        }
       }
-      function updateSelectedCellStyle() {
-        const cell = getCellStyle(getSelectedCell());
-        const active = paper.querySelector('.start-header-sheet-cell[data-column="' + selectedCell.column + '"][data-row="' + selectedCell.row + '"]');
-        if (cell && active) applyCellPresentation(cell, active, active.querySelector(".start-header-sheet-text"));
-      }
-      function updateTextStyle(property, value) {
-        getCellStyle(getSelectedCell()).textStyle[property] = value;
-        updateSelectedCellStyle();
-        selectCell(selectedCell.column, selectedCell.row);
-      }
-
-      app.querySelectorAll("[data-ribbon-tab]").forEach((button) => button.addEventListener("click", () => setTab(button.dataset.ribbonTab)));
-      app.querySelectorAll("[data-format]").forEach((button) => button.addEventListener("click", () => {
-        const style = getCellStyle(getSelectedCell()).textStyle;
-        updateTextStyle(button.dataset.format, !style[button.dataset.format]);
+      app.querySelectorAll("[data-card-tool]").forEach((button) => button.addEventListener("click", () => {
+        const action = button.dataset.cardTool;
+        if (action === "add") {
+          const id = "card-" + Date.now() + "-" + Math.random().toString(36).slice(2,7);
+          headerData.cards.push(normalizeStartHeader({cards:[{id}]}).cards[0]);
+          selectedCardId = id;
+          activeTool = "";
+          renderCards(); renderToolPanel();
+          return;
+        }
+        if (action === "remove") {
+          if (!selectedCardId) return;
+          headerData.cards = headerData.cards.filter((card) => card.id !== selectedCardId);
+          selectedCardId = headerData.cards[0]?.id || null;
+          activeTool = "";
+          renderCards(); renderToolPanel();
+          return;
+        }
+        if (action === "choose-background-image") { backgroundInput.click(); return; }
+        if (action === "close") { activeTool = ""; renderToolPanel(); return; }
+        if (["border","background","text","bold","align","layout","padding","margin"].includes(action)) {
+          activeTool = activeTool === action ? "" : action;
+          renderToolPanel();
+        }
       }));
-      app.querySelectorAll("[data-align]").forEach((button) => button.addEventListener("click", () => updateTextStyle("textAlign", button.dataset.align)));
-      columnCountInput.addEventListener("change", () => {
-        const count = Math.max(1, Math.min(8, Number(columnCountInput.value) || 1));
-        headerData.columns = Array.from({ length: count }, (_, index) => headerData.columns[index] || { rows: [createStartHeaderCell()] });
-        headerData.columnCount = count;
-        selectedCell.column = Math.min(selectedCell.column, count - 1);
-        renderSheet();
+      panel.addEventListener("change", (event) => {
+        if (event.target.matches("[data-card-field]")) applyCardField(event.target);
       });
-      rowCountInput.addEventListener("change", () => {
-        const column = headerData.columns[selectedCell.column];
-        const count = Math.max(1, Math.min(8, Number(rowCountInput.value) || 1));
-        column.rows = Array.from({ length: count }, (_, index) => column.rows[index] || createStartHeaderCell());
-        selectedCell.row = Math.min(selectedCell.row, count - 1);
-        renderSheet();
+      panel.addEventListener("input", (event) => {
+        if (event.target.matches('input[type="color"][data-card-field]')) applyCardField(event.target);
       });
-      fontFamilyInput.addEventListener("change", () => updateTextStyle("fontFamily", fontFamilyInput.value));
-      fontSizeInput.addEventListener("change", () => {
-        const cell = getCellStyle(getSelectedCell());
-        cell.typography.fontSize = Math.max(6, Math.min(96, Number(fontSizeInput.value) || 14));
-        fontSizeInput.value = String(cell.typography.fontSize);
-        updateSelectedCellStyle();
-      });
-      textColorInput.addEventListener("input", () => updateTextStyle("color", textColorInput.value));
-      textBackgroundInput.addEventListener("input", () => updateTextStyle("textBackground", textBackgroundInput.value));
-      textDirectionInput.addEventListener("change", () => updateTextStyle("direction", textDirectionInput.value));
-      app.querySelectorAll("[data-font-size-step]").forEach((button) => button.addEventListener("click", () => {
-        const cell = getCellStyle(getSelectedCell());
-        cell.typography.fontSize = Math.max(6, Math.min(96, Number(cell.typography.fontSize) + Number(button.dataset.fontSizeStep)));
-        updateSelectedCellStyle();
-        selectCell(selectedCell.column, selectedCell.row);
-      }));
-      app.querySelector("[data-clear-format]").addEventListener("click", () => {
-        const cell = getCellStyle(getSelectedCell());
-        cell.typography.fontSize = 14;
-        cell.typography.lineHeight = 1.4;
-        cell.textStyle = { fontFamily: "Arial", color: "#202b3c", backgroundColor: "#ffffff", textBackground: "#ffffff", bold: false, italic: false, underline: false, lineThrough: false, textAlign: "right", direction: "rtl", textIndent: 0 };
-        updateSelectedCellStyle();
-        selectCell(selectedCell.column, selectedCell.row);
-      });
-      app.querySelectorAll("[data-indent]").forEach((button) => button.addEventListener("click", () => {
-        const style = getCellStyle(getSelectedCell()).textStyle;
-        style.textIndent = Math.max(0, Math.min(120, (Number(style.textIndent) || 0) + Number(button.dataset.indent) * 10));
-        updateSelectedCellStyle();
-      }));
-      lineHeightInput.addEventListener("change", () => {
-        const cell = getCellStyle(getSelectedCell());
-        cell.typography.lineHeight = Math.max(0.8, Math.min(3, Number(lineHeightInput.value) || 1.4));
-        updateSelectedCellStyle();
-      });
-      marginInputs.forEach((input) => input.addEventListener("change", () => {
-        const cell = getCellStyle(getSelectedCell());
-        const side = input.dataset.textMargin;
-        cell.textMargins[side] = Math.max(0, Math.min(100, Number(input.value) || 0));
-        updateSelectedCellStyle();
-      }));
-      borderEnabledInput.addEventListener("change", () => { getSelectedCell().border.enabled = borderEnabledInput.checked; updateSelectedCellStyle(); });
-      borderColorInput.addEventListener("input", () => { getSelectedCell().border.color = borderColorInput.value; updateSelectedCellStyle(); });
-      borderWidthInput.addEventListener("change", () => { getSelectedCell().border.width = Number(borderWidthInput.value) || 1; updateSelectedCellStyle(); });
-      borderStyleInput.addEventListener("change", () => { getSelectedCell().border.style = borderStyleInput.value; updateSelectedCellStyle(); });
-      cellHeightInput.addEventListener("change", () => {
-        const cell = getCellStyle(getSelectedCell());
-        cell.layout.minHeightMm = Math.max(0, Math.min(300, Number(cellHeightInput.value) || 0));
-        cellHeightInput.value = String(cell.layout.minHeightMm);
-        updateSelectedCellStyle();
-      });
-      verticalAlignInput.addEventListener("change", () => {
-        getCellStyle(getSelectedCell()).layout.verticalAlign = verticalAlignInput.value;
-        updateSelectedCellStyle();
-      });
-      cellBackgroundInput.addEventListener("input", () => updateTextStyle("backgroundColor", cellBackgroundInput.value));
-      document.getElementById("start-header-image-button").addEventListener("click", () => imageInput.click());
-      imageInput.addEventListener("change", () => {
-        const file = imageInput.files?.[0];
+      backgroundInput.addEventListener("change", () => {
+        const file = backgroundInput.files?.[0];
         if (!file) return;
-        if (!file.type.startsWith("image/")) { showToast("اختر ملف صورة صالحاً.", "warning"); imageInput.value = ""; return; }
+        if (!file.type.startsWith("image/")) { showToast("اختر ملف صورة صالحاً.", "warning"); backgroundInput.value = ""; return; }
         const reader = new FileReader();
         reader.onload = () => {
-          const cell = getSelectedCell();
-          cell.type = "image";
-          cell.imageDataUrl = String(reader.result || "");
-          renderSheet();
-          imageInput.value = "";
+          const card = selectedCard();
+          if (!card) return;
+          card.backgroundImageDataUrl = String(reader.result || "");
+          renderCards();
+          activeTool = "background";
+          renderToolPanel();
+          backgroundInput.value = "";
         };
-        reader.onerror = () => showToast("تعذر قراءة الصورة المحددة.", "error");
+        reader.onerror = () => showToast("تعذر قراءة صورة الخلفية.", "error");
         reader.readAsDataURL(file);
       });
-      document.getElementById("start-header-text-button").addEventListener("click", () => {
-        const cell = getSelectedCell();
-        cell.type = "text";
-        cell.imageDataUrl = "";
-        renderSheet();
-        paper.querySelector('.start-header-sheet-cell[data-column="' + selectedCell.column + '"][data-row="' + selectedCell.row + '"] .start-header-sheet-text')?.focus();
-      });
-      /* يحفظ محتوى الخلايا وتنسيقاتها في سجل القالب الحالي. */
+      renderCards();
+      renderToolPanel();
+      /* يحفظ بطاقات الترويسة وخصائصها وصورها ضمن بيانات القالب الحالية. */
       document.getElementById("start-header-save").addEventListener("click", async () => {
         if (!templateData.id || !templateData.name?.trim()) { showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning"); return; }
         templateData.startHeader = headerData;
         try {
           await teacherRepository.saveTemplate(templateData);
-          showToast("تم حفظ ترويسة البداية بنجاح.", "success");
+          showToast("تم حفظ الترويسة بنجاح.", "success");
         } catch (error) {
           console.error("Could not save the start header:", error);
-          showToast("تعذر حفظ ترويسة البداية.", "error");
+          showToast("تعذر حفظ الترويسة.", "error");
         }
       });
       const returnToEditor = () => renderTemplateEditor(templateData);
@@ -1097,6 +922,7 @@ export function startApplication(teacherRepository, updateService) {
   }
 
   /* تعرض ورقة فارغة بالمقاس والهوامش المسجلة للقالب المحدد. */
+  /* يعرض ورقة القالب مع بطاقات الترويسة ضمن مساحة الطباعة المحددة. */
   function renderTemplatePreview(template, onBack) {
     const paperSizes = {
       A3: { width: 297, height: 420, maxWidth: 1123 },
@@ -1109,30 +935,67 @@ export function startApplication(teacherRepository, updateService) {
     const rightPadding = (Number(margins.right ?? 10) / paper.width) * 100;
     const bottomPadding = (Number(margins.bottom ?? 10) / paper.width) * 100;
     const leftPadding = (Number(margins.left ?? 10) / paper.width) * 100;
-
+    const header = normalizeStartHeader(template.startHeader);
     app.className = "template-preview-page";
     app.innerHTML = `
       <header class="settings-toolbar">
-        <span aria-hidden="true"></span>
-        <h1>معاينة الورقة</h1>
+        <span aria-hidden="true"></span><h1>معاينة الورقة</h1>
         <button class="dashboard-toolbar-button" id="template-preview-back" type="button" aria-label="العودة" title="العودة">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M15 6 9 12 15 18M9 12H21"/>
-          </svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
         </button>
       </header>
       <main class="template-preview-content">
         <div class="template-preview-sheet-frame" id="template-preview-sheet-frame">
-          <div class="template-preview-sheet" id="template-preview-sheet" aria-label="ورقة اختبار فارغة">
-            <div class="template-preview-content-area" aria-hidden="true"></div>
+          <div class="template-preview-sheet" id="template-preview-sheet" aria-label="ورقة اختبار">
+            <div class="template-preview-content-area" id="template-preview-content-area"></div>
           </div>
         </div>
       </main>`;
     const frame = document.getElementById("template-preview-sheet-frame");
     const sheet = document.getElementById("template-preview-sheet");
+    const content = document.getElementById("template-preview-content-area");
     frame.style.maxWidth = `${paper.maxWidth}px`;
     sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
     sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
+    content.style.display = "flex";
+    content.style.flexWrap = "wrap";
+    content.style.alignContent = "flex-start";
+    content.style.alignItems = "flex-start";
+    content.style.gap = "0";
+    header.cards.forEach((card) => {
+      const element = document.createElement("div");
+      element.className = "preview-header-card";
+      element.textContent = card.text;
+      element.style.boxSizing = "border-box";
+      element.style.backgroundColor = card.backgroundColor;
+      if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
+      element.style.backgroundSize = "cover";
+      element.style.backgroundPosition = "center";
+      element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + card.border.color : "none";
+      element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"px").join(" ");
+      element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"px").join(" ");
+      element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
+      element.style.minWidth = card.layout.widthMode === "auto" ? "30mm" : "0";
+      element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
+      element.style.color = card.typography.color;
+      element.style.fontSize = card.typography.fontSize + "px";
+      element.style.fontWeight = card.typography.fontWeight;
+      element.style.direction = card.typography.direction;
+      element.style.textAlign = card.typography.textAlign;
+      element.style.wordSpacing = card.typography.wordSpacing;
+      element.style.whiteSpace = "pre-wrap";
+      element.style.overflowWrap = "anywhere";
+      if (card.contentImageDataUrl) {
+        const image = document.createElement("img");
+        image.src = card.contentImageDataUrl;
+        image.alt = "";
+        image.style.maxWidth = "100%";
+        image.style.height = "auto";
+        element.append(image);
+      }
+      if (card.text) element.append(document.createTextNode(card.text));
+      content.append(element);
+    });
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
