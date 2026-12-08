@@ -1,36 +1,36 @@
 {
   "appId": "com.husam.quiz",
-  "version": "0.1.2",
-  "versionCode": 76,
-  "sourceCommit": "a167342379cc70b9fdfd32cc05710e4ac4d958fc",
+  "version": "1.0.1",
+  "versionCode": 77,
+  "sourceCommit": "a2bf9e63a03b86c3bfe5c1f6bc58f553710d12ea",
   "releaseNotes": "إضافة نظام تحديث APK تلقائي مع اختيار المعمارية والتنزيل في الخلفية والتحقق من سلامة الملف.",
   "assets": [
     {
       "abi": "arm64-v8a",
       "fileName": "app-arm64-v8a-release.apk",
-      "size": 5453025,
-      "sha256": "006264ad41b62829a46e3bb7b6afd8eda2fd6c5e873f91a418e7ca1eb1f49c52",
+      "size": 5458233,
+      "sha256": "376789acbeb2d1a3a7ded2113c95bed8be7982257ae35477b1f531eadf4c7dfb",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-arm64-v8a-release.apk"
     },
     {
       "abi": "armeabi-v7a",
       "fileName": "app-armeabi-v7a-release.apk",
-      "size": 4386679,
-      "sha256": "9f3f3718c054bb34c1ecc9de447e9cc21d7ceb5c51e23db4d240a53e35a94968",
+      "size": 4391887,
+      "sha256": "feb9c3e38c5027ac75e084b792ca4b84ca302a10bd0e1cf26092642ec164ec1d",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-armeabi-v7a-release.apk"
     },
     {
       "abi": "x86",
       "fileName": "app-x86-release.apk",
-      "size": 5615727,
-      "sha256": "93498cfd146620e5c28033dc1fa2a75946e25f642ea7669388050c33cbfab1dc",
+      "size": 5620935,
+      "sha256": "75297e9f231b9a03381115e1e1e07f0736be1f974493df58ecd4f20e6ad0885d",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-x86-release.apk"
     },
     {
       "abi": "x86_64",
       "fileName": "app-x86_64-release.apk",
-      "size": 5600568,
-      "sha256": "01cbd3be360fd9d98fcf6b1a1677664d9bc83db56ba373a755808c6d29c96b2c",
+      "size": 5605776,
+      "sha256": "56ec44fe14f15c0d2788b00a06030f74a66537d2aaaec0f54c11c1c572926131",
       "downloadUrl": "https://github.com/husamalaql/Quiz/releases/download/apk-latest/app-x86_64-release.apk"
     }
   ]
