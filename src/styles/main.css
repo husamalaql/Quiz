@@ -270,7 +270,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .card-panel-field:focus { border-color: #5682c5; outline: 0; box-shadow: 0 0 0 3px rgb(49 94 251 / 10%); }
 .card-panel-field:disabled { color: #9aa4b3; background: #f1f3f6; opacity: .8; }
 .card-color-trigger { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; padding: 0; background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
-.card-color-trigger span { display: block; width: 25px; height: 25px; border: 0; border-radius: 50%; box-shadow: 0 0 0 1px rgb(30 45 70 / 10%); }
+.card-color-trigger span { display: block; width: 25px; height: 25px; border: 0; border-radius: 50%; }
 .card-color-trigger:hover span, .card-color-trigger:focus-visible span { outline: 2px solid #5682c5; outline-offset: 2px; }
 .card-mode-toggle { flex: 0 0 36px; width: 36px; height: 36px; }
 .card-mode-toggle.is-active { color: #fff; background: #2859a5; border-color: #2859a5; }
