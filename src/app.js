@@ -421,8 +421,13 @@ export function startApplication(teacherRepository, updateService) {
     document.getElementById("template-add").addEventListener("click", renderTemplateEditor);
   }
 
-  /* تعرض مساحة تحرير القالب مع أزرار الشريط العلوي الأساسية. */
+  /* تعرض أقسام إعداد القالب وتفتح واجهة كل قسم مع الاحتفاظ ببياناته أثناء التحرير. */
   function renderTemplateEditor() {
+    const templateData = {
+      name: "",
+      paperSize: "A4",
+      margins: { top: "", bottom: "", right: "", left: "" }
+    };
     app.className = "template-editor-page";
     app.innerHTML = `
       <header class="settings-toolbar">
@@ -439,9 +444,109 @@ export function startApplication(teacherRepository, updateService) {
           </svg>
         </button>
       </header>
-      <main class="template-editor-content" aria-label="مساحة تحرير القالب"></main>`;
+      <main class="template-editor-content" aria-label="أقسام تحرير القالب">
+        <div class="template-editor-sections">
+          <button class="settings-action-button" id="template-data-button" type="button">بيانات القالب</button>
+          <button class="settings-action-button" data-template-section="start">تحرير ترويسة البداية</button>
+          <button class="settings-action-button" data-template-section="question">تحرير مربع السؤال</button>
+          <button class="settings-action-button" data-template-section="continuation">تحرير ترويسة التكملة</button>
+          <button class="settings-action-button" data-template-section="grades">تحرير ترويسة الدرجات</button>
+        </div>
+      </main>`;
     attachPageBackListener(renderTemplateLibrary);
     document.getElementById("template-editor-back").addEventListener("click", renderTemplateLibrary);
+    document.getElementById("template-data-button").addEventListener("click", openTemplateData);
+    app.querySelectorAll("[data-template-section]").forEach((button) => {
+      button.addEventListener("click", () => openTemplateSection(button.dataset.templateSection));
+    });
+
+    /* تعرض حقول اسم القالب ومقاس الورقة وهوامشها بوحدة المليمتر. */
+    async function openTemplateData() {
+      const body = document.createElement("div");
+      body.className = "template-data-form";
+      const name = createTemplateField(body, "اسم القالب", "text", templateData.name);
+      const sizeLabel = document.createElement("label");
+      sizeLabel.className = "template-field-label";
+      sizeLabel.textContent = "حجم الورقة";
+      const size = document.createElement("select");
+      size.className = "template-field-control";
+      [["A4", "A4"], ["A5", "A5"], ["A3", "A3"]].forEach(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        size.append(option);
+      });
+      size.value = templateData.paperSize;
+      body.append(sizeLabel, size);
+      const marginsTitle = document.createElement("p");
+      marginsTitle.className = "template-field-label";
+      marginsTitle.textContent = "الهوامش (ملم)";
+      body.append(marginsTitle);
+      const margins = {};
+      [["top", "علوي"], ["bottom", "سفلي"], ["right", "أيمن"], ["left", "أيسر"]].forEach(([key, label]) => {
+        margins[key] = createTemplateField(body, label, "number", templateData.margins[key]);
+        margins[key].min = "0";
+        margins[key].step = "1";
+      });
+      await showCustomDialog({
+        title: "بيانات القالب",
+        body,
+        type: "info",
+        actions: [
+          {
+            label: "حفظ", value: "save", type: "success",
+            onClick: () => {
+              if (!name.value.trim()) {
+                name.focus();
+                showToast("أدخل اسم القالب.", "warning");
+                return false;
+              }
+              templateData.name = name.value.trim();
+              templateData.paperSize = size.value;
+              Object.keys(margins).forEach((key) => {
+                templateData.margins[key] = margins[key].value;
+              });
+              showToast("تم حفظ بيانات القالب أثناء التحرير.", "success");
+              return true;
+            }
+          },
+          { label: "إغلاق", value: "close" }
+        ]
+      });
+    }
+
+    /* تنشئ حقلاً بعنوان واضح وتعيد عنصر الإدخال لاستخدام قيمته لاحقاً. */
+    function createTemplateField(container, labelText, type, value) {
+      const wrapper = document.createElement("label");
+      wrapper.className = "template-field";
+      const label = document.createElement("span");
+      label.className = "template-field-label";
+      label.textContent = labelText;
+      const input = document.createElement("input");
+      input.className = "template-field-control";
+      input.type = type;
+      input.value = value || "";
+      if (type === "number") input.inputMode = "decimal";
+      wrapper.append(label, input);
+      container.append(wrapper);
+      return input;
+    }
+
+    /* تفتح واجهة القسم المحدد كمساحة أولية دون افتراض أدوات تحريره التفصيلية. */
+    function openTemplateSection(section) {
+      const titles = {
+        start: "ترويسة البداية",
+        question: "مربع السؤال",
+        continuation: "ترويسة التكملة",
+        grades: "ترويسة الدرجات"
+      };
+      showCustomDialog({
+        title: titles[section] || "تحرير القالب",
+        message: "مساحة إعداد هذا القسم ستُجهز في المرحلة التالية.",
+        type: "info",
+        actions: [{ label: "إغلاق", value: "close" }]
+      });
+    }
   }
 
   /* يعرض بيانات جهة التعليم ويحفظها في قاعدة البيانات المحلية مع معاينة الشعار. */
