@@ -1122,7 +1122,10 @@ export function startApplication(teacherRepository, updateService) {
       const fitPaperToScreen = () => {
         const availableWidth = Math.max(1, paperScroll.clientWidth - 12);
         const availableHeight = Math.max(1, paperScroll.clientHeight - 12);
-        applyPaperZoom(Math.min(availableWidth / paperWidthPx, availableHeight / currentEditorHeightPx));
+        const fitScale = sectionKey === "continuation"
+          ? availableWidth / paperWidthPx
+          : Math.min(availableWidth / paperWidthPx, availableHeight / currentEditorHeightPx);
+        applyPaperZoom(fitScale);
         paperScroll.scrollLeft = 0;
         paperScroll.scrollTop = 0;
       };
