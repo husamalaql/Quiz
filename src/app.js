@@ -1317,6 +1317,13 @@ export function startApplication(teacherRepository, updateService) {
         if (event.touches.length < 2) pinchStartDistance = 0;
       }, { passive: true });
     }
+
+    /* يفتح محرر القسم المطابق لقيمة زر القسم في صفحة القالب. */
+    function openTemplateSection(section) {
+      if (["start", "question", "continuation", "grades"].includes(section)) {
+        renderTemplateSectionEditor(section);
+      }
+    }
   }
 
   /* يقيس عناصر كل قسم ثم يوزع عناصر الأسئلة الكاملة على صفحات الورقة. */
