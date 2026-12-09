@@ -282,6 +282,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .card-designer-paper { position: absolute; top: 0; left: 0; display: block; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden; transform-origin: top left; background: #fff; border: 1px solid #cbd3df; box-shadow: 0 2px 9px rgb(24 39 75 / 12%); }
 .card-designer-header-area { position: relative; box-sizing: border-box; min-height: 0; background: #fff; }
 .card-designer-header-content { position: relative; display: flex; align-items: flex-start; align-content: flex-start; flex-wrap: wrap; width: 100%; min-width: 0; min-height: 0; }
+.card-designer-header-content::after { position: absolute; z-index: 10; inset: 0; box-sizing: border-box; border: 1px dashed rgb(57 116 214 / 42%); content: ""; pointer-events: none; }
 .header-design-card { position: relative; box-sizing: border-box; flex: 0 0 auto; min-width: 0; min-height: 0; background-repeat: no-repeat; background-position: center; background-size: cover; overflow: hidden; cursor: grab; touch-action: manipulation; }
 .header-design-card:active { cursor: grabbing; }
 .header-design-card.is-selected { outline: 2px solid #3974d6; outline-offset: 2px; }
