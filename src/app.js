@@ -589,7 +589,7 @@ export function startApplication(teacherRepository, updateService) {
     attachPageBackListener(renderTemplateLibrary);
     document.getElementById("template-editor-back").addEventListener("click", renderTemplateLibrary);
     document.getElementById("template-data-button").addEventListener("click", openTemplateData);
-    document.getElementById("template-preview").addEventListener("click", () => renderTemplatePreview(templateData, renderTemplateEditor));
+    document.getElementById("template-preview").addEventListener("click", () => renderTemplatePreview(templateData, () => renderTemplateEditor(templateData)));
     app.querySelectorAll("[data-template-section]").forEach((button) => {
       button.addEventListener("click", () => openTemplateSection(button.dataset.templateSection));
     });
