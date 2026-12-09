@@ -40,7 +40,7 @@ function normalizeStartHeader(source) {
   });
   const sourceElements = Array.isArray(value.elements) ? value.elements : legacyElements;
   const elements = sourceElements.map((element, index) => {
-    const type = ["image", "text", "line"].includes(element?.type) ? element.type : "text";
+    const type = ["image", "text", "line", "table"].includes(element?.type) ? element.type : "text";
     return {
       id: String(element?.id || "element-" + (index + 1)),
       type,
@@ -51,6 +51,9 @@ function normalizeStartHeader(source) {
       width: Math.max(1, Math.min(297, Number(element?.width ?? element?.layout?.width) || (type === "image" ? 40 : 60))),
       height: Math.max(1, Math.min(420, Number(element?.height ?? element?.layout?.height) || (type === "image" ? 25 : 10))),
       thickness: Math.max(0.05, Math.min(10, Number(element?.thickness) || 0.25)),
+      rows: type === "table" ? Math.max(1, Math.min(20, Math.floor(Number(element?.rows) || 3))) : undefined,
+      columns: type === "table" ? Math.max(1, Math.min(12, Math.floor(Number(element?.columns) || 3))) : undefined,
+      cells: type === "table" ? Array.from({ length: Math.max(1, Math.min(20, Math.floor(Number(element?.rows) || 3))) }, (_, row) => Array.from({ length: Math.max(1, Math.min(12, Math.floor(Number(element?.columns) || 3))) }, (_, col) => String(element?.cells?.[row]?.[col] ?? ""))) : undefined,
       widthMode: ["content", "window"].includes(element?.widthMode) ? element.widthMode : "fixed"
     };
   });
@@ -966,13 +969,23 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        <nav class="element-editor-toolbar" aria-label="إضافات القسم">
-          <div class="element-insert-toolbar">
-            <button type="button" class="element-tool-button" data-element-action="image" aria-label="إضافة صورة" title="إضافة صورة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
-            <button type="button" class="element-tool-button" data-element-action="text" aria-label="مربع نص" title="مربع نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8"/></svg></button>
-            <button type="button" class="element-tool-button" data-element-action="line" aria-label="خط أو تسطير" title="خط أو تسطير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
-          </div>
-          <div class="element-selection-toolbar" id="element-selection-toolbar" hidden></div>
+        <nav class="element-editor-toolbar" aria-label="شريط الإضافات والأدوات">
+          <section class="element-toolbar-group element-insert-group" aria-label="الإضافات">
+            <span class="element-toolbar-title">الإضافات</span>
+            <div class="element-insert-toolbar">
+              <button type="button" class="element-tool-button" data-element-action="image" aria-label="إضافة صورة" title="إضافة صورة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
+              <button type="button" class="element-tool-button" data-element-action="text" aria-label="مربع نص" title="مربع نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8"/></svg></button>
+              <button type="button" class="element-tool-button" data-element-action="table" aria-label="إضافة جدول" title="إضافة جدول"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></svg></button>
+              <button type="button" class="element-tool-button" data-element-action="line" aria-label="خط أو تسطير" title="خط أو تسطير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+            </div>
+          </section>
+          <section class="element-toolbar-group element-tools-group" aria-label="الأدوات">
+            <span class="element-toolbar-title">الأدوات</span>
+            <div class="element-selection-toolbar" id="element-selection-toolbar">
+              <button type="button" class="element-tool-button element-delete-button" data-element-action="delete" aria-label="حذف المكون" title="حذف المكون" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6M14 10v6"/></svg></button>
+              <button type="button" class="element-tool-button" data-element-action="dimensions" aria-label="أبعاد المكون" title="أبعاد المكون" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M12 4v16"/></svg></button>
+            </div>
+          </section>
           <input id="section-element-image-input" type="file" accept="image/*" hidden>
         </nav>
         <main class="card-designer-workspace">
@@ -1034,16 +1047,11 @@ export function startApplication(teacherRepository, updateService) {
       window.addEventListener("resize", handlePaperResize);
 
       const selectedElement = () => sectionData.elements.find((element) => element.id === selectedElementId) || null;
-      const makeIconButton = (action, label) =>
-        '<button type="button" class="element-tool-button element-delete-button" data-element-action="' + action + '" aria-label="' + label + '" title="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6M14 10v6"/></svg></button>';
-
       function renderSelectionToolbar() {
-        const element = selectedElement();
-        selectionToolbar.hidden = !element;
-        selectionToolbar.innerHTML = element
-          ? makeIconButton("delete", "حذف المكون") +
-            '<button type="button" class="element-tool-button" data-element-action="dimensions" aria-label="أبعاد المكون" title="أبعاد المكون"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M12 4v16"/></svg></button>'
-          : "";
+        const hasSelection = Boolean(selectedElement());
+        selectionToolbar.querySelectorAll("[data-element-action]").forEach((button) => {
+          button.disabled = !hasSelection;
+        });
       }
 
       function updateSectionHeight() {
@@ -1168,6 +1176,29 @@ export function startApplication(teacherRepository, updateService) {
               updateSectionHeight();
             });
             node.append(text);
+          } else if (element.type === "table") {
+            node.style.height = element.height + "mm";
+            const table = document.createElement("table");
+            table.className = "section-element-table";
+            const body = document.createElement("tbody");
+            element.cells = Array.from({ length: element.rows }, (_, row) =>
+              Array.from({ length: element.columns }, (_, col) => String(element.cells?.[row]?.[col] ?? "")));
+            element.cells.forEach((rowValues, rowIndex) => {
+              const row = document.createElement("tr");
+              rowValues.forEach((value, colIndex) => {
+                const cell = document.createElement("td");
+                cell.contentEditable = "true";
+                cell.setAttribute("role", "textbox");
+                cell.setAttribute("aria-label", "الصف " + (rowIndex + 1) + "، العمود " + (colIndex + 1));
+                cell.spellcheck = false;
+                cell.textContent = value;
+                cell.addEventListener("input", () => { element.cells[rowIndex][colIndex] = cell.innerText; });
+                row.append(cell);
+              });
+              body.append(row);
+            });
+            table.append(body);
+            node.append(table);
           } else {
             node.style.height = element.thickness + "mm";
             const line = document.createElement("div");
@@ -1194,7 +1225,7 @@ export function startApplication(teacherRepository, updateService) {
         renderSelectionToolbar();
       }
 
-      function addElement(type) {
+      function addElement(type, tableRows = 0, tableColumns = 0) {
         const last = sectionData.elements[sectionData.elements.length - 1];
         const lastBottom = last
           ? last.y + (last.type === "line" ? last.thickness : last.height)
@@ -1202,14 +1233,14 @@ export function startApplication(teacherRepository, updateService) {
         const width = type === "image" || type === "line" ? Math.min(40, usableWidthMm) : Math.min(60, usableWidthMm);
         const element = {
           id: type + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7),
-          type,
-          text: "",
-          imageDataUrl: "",
-          x: 0,
+          type, text: "", imageDataUrl: "", x: 0,
           y: sectionData.elements.length ? lastBottom + 2 : 0,
           width,
-          height: type === "image" ? 25 : 10,
+          height: type === "image" ? 25 : type === "table" ? Math.max(18, tableRows * 8) : 10,
           thickness: 0.25,
+          rows: type === "table" ? tableRows : undefined,
+          columns: type === "table" ? tableColumns : undefined,
+          cells: type === "table" ? Array.from({ length: tableRows }, () => Array(tableColumns).fill("")) : undefined,
           widthMode: "fixed"
         };
         sectionData.elements.push(element);
@@ -1219,7 +1250,49 @@ export function startApplication(teacherRepository, updateService) {
           pendingImageElementId = element.id;
           imageInput.value = "";
           imageInput.click();
+        } else if (type === "table") {
+          headerContent.querySelector('[data-element-id="' + element.id + '"] td')?.focus();
         }
+      }
+
+      /* يطلب عدد صفوف وأعمدة الجدول قبل إضافته إلى الورقة. */
+      async function openTableDialog() {
+        const body = document.createElement("div");
+        body.className = "element-table-dialog";
+        const fields = {};
+        [["rows", "عدد الصفوف", 3, 1, 20], ["columns", "عدد الأعمدة", 3, 1, 12]].forEach(([key, labelText, value, min, max]) => {
+          const wrapper = document.createElement("label");
+          wrapper.className = "element-dimensions-field";
+          const label = document.createElement("span");
+          label.textContent = labelText;
+          const input = document.createElement("input");
+          input.type = "number";
+          input.inputMode = "numeric";
+          input.lang = "en";
+          input.dir = "ltr";
+          input.min = String(min);
+          input.max = String(max);
+          input.step = "1";
+          input.value = String(value);
+          wrapper.append(label, input);
+          body.append(wrapper);
+          fields[key] = input;
+        });
+        await showCustomDialog({
+          title: "إضافة جدول", body, type: "info",
+          actions: [
+            { label: "إضافة", value: "add", type: "success", onClick: () => {
+              const rows = Number(fields.rows.value), columns = Number(fields.columns.value);
+              if (!Number.isInteger(rows) || rows < 1 || rows > 20 || !Number.isInteger(columns) || columns < 1 || columns > 12) {
+                showToast("أدخل عدداً صحيحاً للصفوف والأعمدة.", "warning");
+                return false;
+              }
+              addElement("table", rows, columns);
+              return true;
+            }},
+            { label: "إلغاء", value: "cancel", type: "secondary" }
+          ]
+        });
       }
 
       async function openDimensionsDialog() {
@@ -1311,6 +1384,10 @@ export function startApplication(teacherRepository, updateService) {
         const action = button.dataset.elementAction;
         if (action === "image" || action === "text" || action === "line") {
           addElement(action);
+          return;
+        }
+        if (action === "table") {
+          void openTableDialog();
           return;
         }
         if (action === "dimensions") {
@@ -1499,6 +1576,24 @@ export function startApplication(teacherRepository, updateService) {
           text.style.width = "100%";
           text.style.height = "100%";
           node.append(text);
+        } else if (element.type === "table") {
+          node.style.height = element.height + "mm";
+          const table = document.createElement("table");
+          table.className = "preview-section-element-table";
+          const body = document.createElement("tbody");
+          const rows = Math.max(1, Math.min(20, Number(element.rows) || 3));
+          const columns = Math.max(1, Math.min(12, Number(element.columns) || 3));
+          Array.from({ length: rows }, (_, rowIndex) => {
+            const row = document.createElement("tr");
+            Array.from({ length: columns }, (_, colIndex) => {
+              const cell = document.createElement("td");
+              cell.textContent = String(element.cells?.[rowIndex]?.[colIndex] ?? "");
+              row.append(cell);
+            });
+            body.append(row);
+          });
+          table.append(body);
+          node.append(table);
         } else {
           heightMm = element.thickness;
           node.style.height = heightMm + "mm";
