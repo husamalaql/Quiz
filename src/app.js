@@ -1798,7 +1798,6 @@ export function startApplication(teacherRepository, updateService) {
         section.style.flexDirection = "column";
         section.style.justifyContent = "flex-end";
       }
-      renderCards(section, cardsData);
       return section;
     }
 
@@ -1820,12 +1819,18 @@ export function startApplication(teacherRepository, updateService) {
       sheet.style.flexDirection = "column";
       sheet.style.boxSizing = "border-box";
       sheet.style.overflow = "hidden";
+      stage.append(sheet);
+      pages.append(stage);
       if (pageNumber === 1) {
-        sheet.append(makeSection("start", sections.start, 10, margins.top));
+        const startSection = makeSection("start", sections.start, 10, margins.top);
+        sheet.append(startSection);
+        renderCards(startSection, sections.start);
       } else {
-        sheet.append(makeSection("continuation-second", sections.continuationSecond, 10, margins.top));
+        const continuationTop = makeSection("continuation-second", sections.continuationSecond, 10, margins.top);
+        sheet.append(continuationTop);
+        renderCards(continuationTop, sections.continuationSecond);
       }
-      questionBlocks.forEach((block, index) => {
+      questionBlocks.forEach((block) => {
         const questionSection = document.createElement("section");
         questionSection.className = "template-preview-section template-preview-section-questions";
         questionSection.setAttribute("aria-label", "questions");
@@ -1840,16 +1845,18 @@ export function startApplication(teacherRepository, updateService) {
         questionSection.style.alignContent = "flex-start";
         questionSection.style.flexWrap = "wrap";
         questionSection.style.overflow = "visible";
-        renderCards(questionSection, { cards: block.cards });
         sheet.append(questionSection);
+        renderCards(questionSection, { cards: block.cards });
       });
       if (pageNumber === pageCount) {
-        sheet.append(makeSection("end", sections.end, 10, margins.bottom, true));
+        const endSection = makeSection("end", sections.end, 10, margins.bottom, true);
+        sheet.append(endSection);
+        renderCards(endSection, sections.end);
       } else {
-        sheet.append(makeSection("continuation-first", sections.continuationFirst, 10, margins.bottom, true));
+        const continuationBottom = makeSection("continuation-first", sections.continuationFirst, 10, margins.bottom, true);
+        sheet.append(continuationBottom);
+        renderCards(continuationBottom, sections.continuationFirst);
       }
-      stage.append(sheet);
-      pages.append(stage);
     }
 
     /* يوزع وحدات الأسئلة دون تقسيمها، ويكرر ترويسة التكملة في كل حد بين صفحتين. */
