@@ -1724,7 +1724,7 @@ export function startApplication(teacherRepository, updateService) {
         const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
         return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
       }, 0);
-      section.style.height = Math.max(30, bottomMm) + "mm";
+      section.style.height = Math.max(Number.parseFloat(section.style.minHeight) || 10, bottomMm) + "mm";
     }
 
     /* ينشئ صفحة فعلية ثم يضع كل قسم في موضعه مع هوامش الورقة. */
@@ -1747,7 +1747,7 @@ export function startApplication(teacherRepository, updateService) {
       sheet.style.boxSizing = "border-box";
       sheet.style.overflow = "hidden";
 
-      const makeSection = (name, minHeight = 30) => {
+      const makeSection = (name, minHeight = name === "questions" ? 30 : 10) => {
         const section = document.createElement("section");
         section.className = "template-preview-section template-preview-section-" + name;
         section.setAttribute("aria-label", name);
@@ -1766,7 +1766,6 @@ export function startApplication(teacherRepository, updateService) {
         startSection.style.marginTop = margins.top + "mm";
         renderCards(startSection, sections.start);
         const questionSection = makeSection("questions");
-        questionSection.style.flex = "1 1 auto";
         renderCards(questionSection, sections.questions);
         const continuationSection = makeSection("continuation-first");
         continuationSection.style.marginBottom = margins.bottom + "mm";
@@ -1780,7 +1779,6 @@ export function startApplication(teacherRepository, updateService) {
         continuationSection.style.marginTop = margins.top + "mm";
         renderCards(continuationSection, sections.continuationSecond);
         const questionSection = makeSection("questions");
-        questionSection.style.flex = "1 1 auto";
         renderCards(questionSection, sections.questions);
         const endSection = makeSection("end");
         endSection.style.marginBottom = margins.bottom + "mm";
