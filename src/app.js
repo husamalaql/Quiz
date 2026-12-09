@@ -1180,6 +1180,7 @@ export function startApplication(teacherRepository, updateService) {
           colorField("border.color", "لون الحدود", card.border.color, card.border.opacity) +
           field("border.width", "سماكة الحدود", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
           field("border.style", "نوع الحدود", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
+          field("border.opacity", "شفافية الحدود", "number", card.border.opacity, { min: 0, max: 100 }) +
           field("cornerRadii.topLeft", "الزاوية العلوية اليسرى", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }) +
           field("cornerRadii.topRight", "الزاوية العلوية اليمنى", "number", card.cornerRadii.topRight, { min: 0, max: 100 }) +
           field("cornerRadii.bottomRight", "الزاوية السفلية اليمنى", "number", card.cornerRadii.bottomRight, { min: 0, max: 100 }) +
@@ -1196,7 +1197,8 @@ export function startApplication(teacherRepository, updateService) {
             field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
             field("typography.wordSpacing", "تباعد الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.15em","قليل"],["0.25em","متوسط"],["0.5em","واسع"],["1em","واسع جداً"]] }) +
             field("typography.letterSpacing", "تمدد الحروف", "number", card.typography.letterSpacing, { min: -2, max: 20, step: 0.1 }),
-          "image-options": field("imageFit", "طريقة عرض الصورة", "select", card.imageFit, { items: [["fill","تمدد"],["contain","انكماش / احتواء"],["cover","حسب المحتوى"]] }) +
+          "image-options": iconButton("replace-image", "تعديل الصورة", icons.image) +
+            field("imageFit", "طريقة عرض الصورة", "select", card.imageFit, { items: [["fill","تمدد"],["contain","انكماش / احتواء"],["cover","حسب المحتوى"]] }) +
             field("imageOpacity", "شفافية الصورة", "number", card.imageOpacity, { min: 0, max: 100 }) +
             field("layout.width", "عرض الصورة", "number", card.layout.width, { min: 1, max: usableWidthMm }) +
             field("layout.height", "ارتفاع الصورة", "number", card.layout.height, { min: 1, max: 300 }),
@@ -1205,7 +1207,8 @@ export function startApplication(teacherRepository, updateService) {
             field("grid.rows", "عدد الصفوف", "number", card.grid.rows, { min: 1, max: 12 }) +
             field("grid.columns", "عدد الأعمدة", "number", card.grid.columns, { min: 1, max: 12 }) +
             field("cornerRadii.topLeft", "تدوير الزوايا", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }),
-          numbering: field("numbering.active", "حالة الترقيم", "select", card.numbering.active ? "1" : "0", { items: [["1","متابعة الترقيم"],["0","إنهاء الترقيم"]] }) +
+          numbering: '<span class="card-numbering-current">' + (card.numbering.active ? "الترقيم الحالي: " + card.numbering.type + " - " + card.numbering.value : "لا يوجد ترقيم نشط") + '</span>' +
+            '<div class="card-numbering-actions"><button type="button" class="card-panel-action" data-numbering-action="continue">متابعة الترقيم</button><button type="button" class="card-panel-action" data-numbering-action="end">إنهاء الترقيم</button><button type="button" class="card-panel-action" data-numbering-action="start">بدء ترقيم</button></div>' +
             field("numbering.type", "نمط الترقيم", "select", card.numbering.type, { items: [["letters","حروف"],["numbers","أرقام"],["disc","●"],["square","■"],["circle","○"],["empty-square","□"]] }) +
             field("numbering.value", "رقم البداية", "number", card.numbering.value, { min: 1, max: 9999 }),
           align: field("alignment.horizontal", "المحاذاة الأفقية", "select", card.alignment.horizontal, { items: [["right","يمين"],["center","توسيط"],["left","يسار"]] }) +
@@ -1664,6 +1667,33 @@ export function startApplication(teacherRepository, updateService) {
         renderToolPanel();
       });
       panel.addEventListener("click", (event) => {
+        const numberingButton = event.target.closest("[data-numbering-action]");
+        if (numberingButton) {
+          const card = selectedCard();
+          if (!card) return;
+          const action = numberingButton.dataset.numberingAction;
+          if (action === "end") card.numbering.active = false;
+          else {
+            card.numbering.active = true;
+            if (action === "start") card.numbering.value = 1;
+            if (action === "continue") {
+              const currentIndex = headerData.cards.indexOf(card);
+              const previous = headerData.cards.slice(0, currentIndex).reverse().find((item) => item.numbering?.active);
+              if (previous) {
+                card.numbering.type = previous.numbering.type;
+                card.numbering.value = previous.numbering.value + 1;
+              }
+            }
+          }
+          renderCards();
+          renderToolPanel();
+          return;
+        }
+        const actionButton = event.target.closest("[data-card-tool]");
+        if (actionButton?.dataset.cardTool === "replace-image") {
+          backgroundInput.click();
+          return;
+        }
         const colorButton = event.target.closest("[data-color-field]");
         if (colorButton) {
           void openColorPicker(colorButton.dataset.colorField);
