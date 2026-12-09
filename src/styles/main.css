@@ -282,7 +282,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .card-designer-paper { position: absolute; top: 0; left: 0; display: block; box-sizing: border-box; margin: 0; padding: 0; overflow: hidden; transform-origin: top left; background: #fff; border: 1px solid #cbd3df; box-shadow: 0 2px 9px rgb(24 39 75 / 12%); }
 .card-designer-header-area { position: relative; box-sizing: border-box; min-height: 0; background: #fff; }
 .card-designer-header-content { position: relative; display: flex; align-items: flex-start; align-content: flex-start; flex-wrap: wrap; width: 100%; min-width: 0; min-height: 0; }
-.header-design-card { position: relative; box-sizing: border-box; flex: 0 0 auto; min-width: 0; min-height: 0; background-repeat: no-repeat; background-position: center; background-size: cover; overflow: visible; cursor: grab; touch-action: manipulation; }
+.header-design-card { position: relative; box-sizing: border-box; flex: 0 0 auto; min-width: 0; min-height: 0; background-repeat: no-repeat; background-position: center; background-size: cover; overflow: hidden; cursor: grab; touch-action: manipulation; }
 .header-design-card:active { cursor: grabbing; }
 .header-design-card.is-selected { outline: 2px solid #3974d6; outline-offset: 2px; }
 .header-card-move-handle { position: absolute; z-index: 2; top: 3px; left: 3px; display: grid; place-items: center; width: 24px; height: 24px; padding: 4px; color: #31445f; background: rgb(255 255 255 / 88%); border: 0; border-radius: 6px; opacity: 0; pointer-events: none; cursor: grab; touch-action: none; }
@@ -293,7 +293,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .header-design-card-content-image { display: block; max-width: 100%; height: auto; margin-top: 5px; }
 .card-designer-empty { display: grid; place-items: center; box-sizing: border-box; width: 100%; min-height: 0; margin: 0; padding: 4px; color: #8b96a8; font-size: 11px; text-align: center; }
 .card-designer-hint { margin: 9px 0 0; color: #738096; font-size: 11px; text-align: center; }
-.preview-header-card { box-sizing: border-box; flex: 0 0 auto; max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; background-position: center; background-repeat: no-repeat; background-size: cover; }
+.preview-header-card { box-sizing: border-box; flex: 0 0 auto; max-width: 100%; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; background-position: center; background-repeat: no-repeat; background-size: cover; }
 .card-color-dialog { display: grid; gap: 16px; min-width: min(100%, 270px); }
 .card-color-palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .card-color-preset { width: 30px; height: 30px; padding: 0; border: 1px solid rgb(30 45 70 / 14%); border-radius: 50%; cursor: pointer; }
