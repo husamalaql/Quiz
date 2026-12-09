@@ -53,7 +53,7 @@ function normalizeStartHeader(source) {
     cells: Array.isArray(card.cells) && card.cells.length ? card.cells.map((cell) => ({ text: String(cell?.text || "") })) : [{ text: String(card.text || "") }],
     grid: { rows: Math.max(1, Math.min(12, Number(card.grid?.rows) || 1)), columns: Math.max(1, Math.min(12, Number(card.grid?.columns) || 1)) },
     contentImageDataUrl: String(card.contentImageDataUrl || ""),
-    imageFit: ["cover", "contain", "fill"].includes(card.imageFit) ? card.imageFit : "contain",
+    imageFit: ["cover", "contain", "fill", "scale-down"].includes(card.imageFit) ? card.imageFit : "contain",
     imageOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.imageOpacity)) ? Number(card.imageOpacity) : 100)),
     backgroundColor: card.backgroundColor === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff"),
     backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
@@ -80,6 +80,7 @@ function normalizeStartHeader(source) {
       color: card.typography?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c"),
       colorOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.typography?.colorOpacity)) ? Number(card.typography.colorOpacity) : 100)),
       fontFamily: String(card.typography?.fontFamily || "Arial"),
+      lineHeight: Math.max(0.8, Math.min(3, Number(card.typography?.lineHeight) || 1.4)),
       letterSpacing: Math.max(-2, Math.min(20, Number(card.typography?.letterSpacing) || 0)),
       textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
       wordSpacing: ["normal", "0.15em", "0.25em", "0.5em", "1em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
@@ -1209,9 +1210,10 @@ export function startApplication(teacherRepository, updateService) {
             colorField("typography.color", "لون الخط", card.typography.color, card.typography.colorOpacity) +
             field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
             field("typography.wordSpacing", "تباعد الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.15em","قليل"],["0.25em","متوسط"],["0.5em","واسع"],["1em","واسع جداً"]] }) +
+            field("typography.lineHeight", "تباعد الأسطر", "number", card.typography.lineHeight, { min: 0.8, max: 3, step: 0.1 }) +
             field("typography.letterSpacing", "تمدد الحروف", "number", card.typography.letterSpacing, { min: -2, max: 20, step: 0.1 }),
           "image-options": iconButton("replace-image", "تعديل الصورة", icons.image) +
-            field("imageFit", "طريقة عرض الصورة", "select", card.imageFit, { items: [["fill","تمدد"],["contain","انكماش / احتواء"],["cover","حسب المحتوى"]] }) +
+            field("imageFit", "طريقة عرض الصورة", "select", card.imageFit, { items: [["fill","تمدد"],["scale-down","انكماش"],["contain","حسب المحتوى"]] }) +
             field("imageOpacity", "شفافية الصورة", "number", card.imageOpacity, { min: 0, max: 100 }) +
             field("layout.width", "عرض الصورة", "number", card.layout.width, { min: 1, max: usableWidthMm }) +
             field("layout.height", "ارتفاع الصورة", "number", card.layout.height, { min: 1, max: 300 }),
@@ -1457,6 +1459,7 @@ export function startApplication(teacherRepository, updateService) {
           element.style.textAlign = card.typography.textAlign;
           element.style.wordSpacing = card.typography.wordSpacing;
           element.style.fontFamily = card.typography.fontFamily;
+          element.style.lineHeight = String(card.typography.lineHeight);
           element.style.letterSpacing = card.typography.letterSpacing + "px";
           const rows = Math.max(1, Number(card.grid?.rows) || 1);
           const columns = Math.max(1, Number(card.grid?.columns) || 1);
@@ -1468,7 +1471,7 @@ export function startApplication(teacherRepository, updateService) {
           grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
           grid.style.width = "100%";
           grid.style.minHeight = card.layout.heightMode === "fixed" ? "100%" : "0";
-          grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : "start";
+          grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : card.alignment.distribution === "content" ? "space-around" : "start";
           if (card.type === "image") {
             const cell = document.createElement("div");
             cell.className = "header-card-grid-cell";
