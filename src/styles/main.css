@@ -354,3 +354,12 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-actions-item.is-danger { color: #b42336; }
 .template-actions-item.is-danger:hover,
 .template-actions-item.is-danger:focus-visible { background: #fff0f1; }
+
+
+/* يرتب معاينة صفحات القالب ويعرض الأقسام في مواضعها على الورقة. */
+.template-preview-pages { display: flex; flex-direction: column; gap: 18px; width: 100%; }
+.template-preview-page-stage { position: relative; flex: 0 0 auto; }
+.template-preview-sheet { position: absolute; top: 0; left: 0; background: #fff; border: 1px solid #d6dce6; box-shadow: 0 5px 22px rgb(24 39 75 / 12%); }
+.template-preview-section { min-width: 0; }
+.template-preview-section-questions { border-top: 1px dashed #e5eaf1; border-bottom: 1px dashed #e5eaf1; }
+.template-preview-section-continuation-first, .template-preview-section-continuation-second { border-top: 1px dashed #b9c7da; border-bottom: 1px dashed #b9c7da; }
