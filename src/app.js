@@ -1337,11 +1337,26 @@ export function startApplication(teacherRepository, updateService) {
     sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
     content.style.position = "relative";
     content.style.minHeight = "0";
-    content.style.display = "flex";
-    content.style.flexWrap = "wrap";
-    content.style.alignContent = "flex-start";
-    content.style.alignItems = "flex-start";
-    content.style.gap = "0";
+    content.style.display = "block";
+    content.style.boxSizing = "border-box";
+    content.style.overflow = "visible";
+    const usableWidthMm = Math.max(1, paper.width - Number(margins.left ?? 10) - Number(margins.right ?? 10));
+    const physicalContentWidthPx = usableWidthMm * 96 / 25.4;
+    const previewScale = Math.max(0.01, (content.clientWidth - 2) / physicalContentWidthPx);
+    const headerCanvas = document.createElement("div");
+    headerCanvas.className = "preview-header-canvas";
+    headerCanvas.style.position = "relative";
+    headerCanvas.style.display = "flex";
+    headerCanvas.style.flex = "0 0 auto";
+    headerCanvas.style.flexWrap = "wrap";
+    headerCanvas.style.alignContent = "flex-start";
+    headerCanvas.style.alignItems = "flex-start";
+    headerCanvas.style.gap = "0";
+    headerCanvas.style.width = physicalContentWidthPx + "px";
+    headerCanvas.style.minHeight = "0";
+    headerCanvas.style.transform = "scale(" + previewScale + ")";
+    headerCanvas.style.transformOrigin = "top left";
+    content.append(headerCanvas);
     header.cards.forEach((card, index) => {
       const element = document.createElement("div");
       element.className = "preview-header-card";
@@ -1361,8 +1376,10 @@ export function startApplication(teacherRepository, updateService) {
       element.style.borderRadius = card.cornerRadius + "px";
       element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
       element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
-      element.style.width = card.layout.widthMode === "fixed" ? card.layout.width + "mm" : "fit-content";
-      element.style.minWidth = card.layout.widthMode === "auto" ? "30mm" : "0";
+      const maxCardWidthMm = Math.max(0, usableWidthMm - card.margin.left - card.margin.right);
+      element.style.maxWidth = maxCardWidthMm + "mm";
+      element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
+      element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
       element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
       element.style.color = colorWithOpacity(card.typography.color, card.typography.colorOpacity);
       element.style.fontSize = card.typography.fontSize + "px";
@@ -1381,13 +1398,15 @@ export function startApplication(teacherRepository, updateService) {
         element.append(image);
       }
       if (card.text) element.append(document.createTextNode(card.text));
-      content.append(element);
+      headerCanvas.append(element);
     });
-    const previewBottomMm = [...content.querySelectorAll(".preview-header-card")].reduce((bottom, item) => {
+    const previewBottomMm = [...headerCanvas.querySelectorAll(".preview-header-card")].reduce((bottom, item) => {
       const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
       return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
     }, 0);
-    content.style.height = previewBottomMm + "mm";
+    const headerCanvasHeightPx = previewBottomMm * 96 / 25.4;
+    headerCanvas.style.height = headerCanvasHeightPx + "px";
+    content.style.height = headerCanvasHeightPx * previewScale + "px";
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
