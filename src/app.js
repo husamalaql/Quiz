@@ -1433,6 +1433,8 @@ export function startApplication(teacherRepository, updateService) {
           element.style.direction = card.typography.direction;
           element.style.textAlign = card.typography.textAlign;
           element.style.wordSpacing = card.typography.wordSpacing;
+          element.style.fontFamily = card.typography.fontFamily;
+          element.style.letterSpacing = card.typography.letterSpacing + "px";
           const rows = Math.max(1, Number(card.grid?.rows) || 1);
           const columns = Math.max(1, Number(card.grid?.columns) || 1);
           const edgeOn = (key) => Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
@@ -1443,6 +1445,7 @@ export function startApplication(teacherRepository, updateService) {
           grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
           grid.style.width = "100%";
           grid.style.minHeight = card.layout.heightMode === "fixed" ? "100%" : "0";
+          grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : "start";
           if (card.type === "image") {
             const image = document.createElement("img");
             image.className = "header-design-card-content-image is-inserted-image";
@@ -1496,6 +1499,15 @@ export function startApplication(teacherRepository, updateService) {
               content.setAttribute("aria-multiline", "true");
               content.setAttribute("data-placeholder", "اكتب محتوى الخلية");
               content.textContent = cellData.text;
+              content.style.textAlign = card.alignment.horizontal;
+              content.style.alignSelf = card.alignment.vertical === "center" ? "center" : card.alignment.vertical === "bottom" ? "end" : "start";
+              if (cellIndex === 0 && card.numbering.active) {
+                const marker = document.createElement("span");
+                marker.className = "header-card-number-marker";
+                const markers = { disc: "●", square: "■", circle: "○", "empty-square": "□" };
+                marker.textContent = markers[card.numbering.type] || (card.numbering.type === "letters" ? String.fromCharCode(65 + ((card.numbering.value - 1) % 26)) + "." : String(card.numbering.value) + ".");
+                cell.append(marker);
+              }
               content.addEventListener("input", () => {
                 cellData.text = content.innerText;
                 if (cellIndex === 0) card.text = cellData.text;
@@ -1639,6 +1651,18 @@ export function startApplication(teacherRepository, updateService) {
           renderToolPanel();
         }
       }));
+      headerContent.addEventListener("click", (event) => {
+        const edge = event.target.closest(".header-card-edge");
+        if (!edge || activeTool !== "border") return;
+        const card = headerData.cards.find((item) => item.id === edge.dataset.cardId);
+        if (!card) return;
+        const key = edge.dataset.edgeKey;
+        const current = Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
+          ? Boolean(card.border.edges[key]) : card.border.enabled;
+        card.border.edges[key] = !current;
+        renderCards();
+        renderToolPanel();
+      });
       panel.addEventListener("click", (event) => {
         const colorButton = event.target.closest("[data-color-field]");
         if (colorButton) {
@@ -1674,13 +1698,14 @@ export function startApplication(teacherRepository, updateService) {
         reader.onload = () => {
           const card = selectedCard();
           if (!card) return;
-          card.backgroundImageDataUrl = String(reader.result || "");
+          card.type = "image";
+          card.contentImageDataUrl = String(reader.result || "");
           renderCards();
-          activeTool = "background";
+          activeTool = "image-options";
           renderToolPanel();
           backgroundInput.value = "";
         };
-        reader.onerror = () => showToast("تعذر قراءة صورة الخلفية.", "error");
+        reader.onerror = () => showToast("تعذر قراءة الصورة.", "error");
         reader.readAsDataURL(file);
       });
       renderCards();
