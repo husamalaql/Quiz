@@ -1056,6 +1056,10 @@ export function startApplication(teacherRepository, updateService) {
       paper.style.height = currentEditorHeightPx + "px";
       paper.style.maxWidth = "none";
       headerArea.style.padding = `${sectionUsesTopMargin ? pageMarginsMm.top : 0}mm ${pageMarginsMm.right}mm ${sectionUsesBottomMargin ? pageMarginsMm.bottom : 0}mm ${pageMarginsMm.left}mm`;
+      headerArea.style.display = "flex";
+      headerArea.style.flexDirection = "column";
+      headerArea.style.justifyContent = sectionUsesBottomMargin ? "flex-end" : "flex-start";
+      headerContent.style.marginTop = sectionUsesBottomMargin ? "auto" : "0";
       headerArea.style.minHeight = "0";
       const applyPaperZoom = (nextZoom, focusX, focusY) => {
         const previousZoom = paperZoom;
@@ -1696,6 +1700,9 @@ export function startApplication(teacherRepository, updateService) {
         questionSection.style.flex = "1 1 auto";
         renderCards(questionSection, sections.questions);
         const continuationSection = makeSection("continuation-first");
+        continuationSection.style.display = "flex";
+        continuationSection.style.flexDirection = "column";
+        continuationSection.style.justifyContent = "flex-end";
         renderCards(continuationSection, sections.continuationFirst);
         sheet.append(startSection, questionSection, continuationSection);
       } else {
@@ -1705,6 +1712,9 @@ export function startApplication(teacherRepository, updateService) {
         questionSection.style.flex = "1 1 auto";
         renderCards(questionSection, sections.questions);
         const endSection = makeSection("end");
+        endSection.style.display = "flex";
+        endSection.style.flexDirection = "column";
+        endSection.style.justifyContent = "flex-end";
         renderCards(endSection, sections.end);
         sheet.append(continuationSection, questionSection, endSection);
       }
