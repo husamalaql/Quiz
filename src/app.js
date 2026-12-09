@@ -921,7 +921,55 @@ export function startApplication(teacherRepository, updateService) {
     }
 
     /* تعرض محرر القسم المحدد وتدير بطاقاته ومحتواه وأبعاده. */
+    /* تعرض قسمي يتبع في ورقتين مستقلتين داخل صفحة تحرير واحدة. */
     function renderTemplateSectionEditor(sectionKey = "start", continuationPart = "firstPage") {
+      if (sectionKey !== "continuation") {
+        renderTemplateSectionEditorInstance(sectionKey, continuationPart, app);
+        return;
+      }
+      app.className = "template-continuation-editors-page";
+      app.innerHTML = `
+        <header class="settings-toolbar continuation-editors-topbar">
+          <button class="dashboard-toolbar-button" id="continuation-editor-save" type="button" aria-label="حفظ القسمين" title="حفظ القسمين">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
+          </button>
+          <h1>تحرير ترويسة يتبع</h1>
+          <button class="dashboard-toolbar-button" id="continuation-editor-back" type="button" aria-label="العودة" title="العودة">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
+          </button>
+        </header>
+        <main class="template-continuation-editors">
+          <section class="template-continuation-editor" id="continuation-first-editor"></section>
+          <section class="template-continuation-editor" id="continuation-second-editor"></section>
+        </main>`;
+      const firstEditor = app.querySelector("#continuation-first-editor");
+      const secondEditor = app.querySelector("#continuation-second-editor");
+      renderTemplateSectionEditorInstance("continuation", "firstPage", firstEditor);
+      renderTemplateSectionEditorInstance("continuation", "secondPage", secondEditor);
+      app.querySelector("#continuation-editor-save").addEventListener("click", async () => {
+        if (!templateData.id || !templateData.name?.trim()) {
+          showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning");
+          return;
+        }
+        try {
+          await teacherRepository.saveTemplate(templateData);
+          showToast("تم حفظ القسمين بنجاح.", "success");
+        } catch (error) {
+          console.error("Could not save continuation sections:", error);
+          showToast("تعذر حفظ القسمين.", "error");
+        }
+      });
+      const returnToEditor = () => {
+        firstEditor.cleanup?.();
+        secondEditor.cleanup?.();
+        renderTemplateEditor(templateData);
+      };
+      attachPageBackListener(returnToEditor);
+      app.querySelector("#continuation-editor-back").addEventListener("click", returnToEditor);
+    }
+
+    function renderTemplateSectionEditorInstance(sectionKey = "start", continuationPart = "firstPage", editorRoot = app) {
+      const app = editorRoot;
       const sectionTitles = {
         start: "ترويسة البداية",
         question: "الأسئلة",
@@ -975,11 +1023,7 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        ${sectionKey === "continuation" ? `
-          <nav class="template-section-part-switch" aria-label="موضع ترويسة يتبع">
-            <button type="button" data-continuation-part="firstPage" class="${continuationPart === "firstPage" ? "is-active" : ""}">أسفل الصفحة الأولى</button>
-            <button type="button" data-continuation-part="secondPage" class="${continuationPart === "secondPage" ? "is-active" : ""}">أعلى الصفحة الثانية</button>
-          </nav>` : ""}
+        ${sectionKey === "continuation" ? '<div class="continuation-editor-caption">' + (continuationPart === "firstPage" ? "أسفل الصفحة الأولى" : "أعلى الصفحة الثانية") + '</div>' : ""}
         <nav class="card-designer-toolbar" aria-label="أدوات تحرير القسم">
           <div class="card-toolbar-groups">
             <section class="card-toolbar-group" aria-label="إدارة البطاقات">
@@ -1035,11 +1079,11 @@ export function startApplication(teacherRepository, updateService) {
             </div>
           </div>
         </main>`;
-      const paper = document.getElementById("card-designer-paper");
-      const paperScroll = document.getElementById("card-designer-paper-scroll");
-      const paperStage = document.getElementById("card-designer-paper-stage");
-      const headerArea = document.getElementById("card-designer-header-area");
-      const headerContent = document.getElementById("card-designer-header-content");
+      const paper = app.querySelector("#card-designer-paper");
+      const paperScroll = app.querySelector("#card-designer-paper-scroll");
+      const paperStage = app.querySelector("#card-designer-paper-stage");
+      const headerArea = app.querySelector("#card-designer-header-area");
+      const headerContent = app.querySelector("#card-designer-header-content");
       const paperWidthPx = paperWidthMm * 96 / 25.4;
       const paperHeightPx = paperHeightMm * 96 / 25.4;
       const editorBaseHeightMm = 30;
@@ -1083,8 +1127,8 @@ export function startApplication(teacherRepository, updateService) {
       };
       const handlePaperResize = () => { if (!userAdjustedZoom) fitPaperToScreen(); };
       window.addEventListener("resize", handlePaperResize);
-      const panel = document.getElementById("card-tool-panel");
-      const backgroundInput = document.getElementById("card-background-image-input");
+      const panel = app.querySelector("#card-tool-panel");
+      const backgroundInput = app.querySelector("#card-background-image-input");
       let activeTool = "";
       let draggedCardId = null;
       const selectedCard = () => headerData.cards.find((card) => card.id === selectedCardId) || null;
@@ -1532,7 +1576,7 @@ export function startApplication(teacherRepository, updateService) {
         if (event.touches.length < 2) pinchStartDistance = 0;
       }, { passive: true });
       /* يحفظ بطاقات الترويسة وخصائصها وصورها ضمن بيانات القالب الحالية. */
-      document.getElementById("start-header-save").addEventListener("click", async () => {
+      if (sectionKey !== "continuation") app.querySelector("#start-header-save").addEventListener("click", async () => {
         if (!templateData.id || !templateData.name?.trim()) { showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning"); return; }
         if (sectionKey === "continuation") templateData.continuation[continuationPart] = headerData;
         else templateData[sectionProperty] = headerData;
@@ -1548,11 +1592,11 @@ export function startApplication(teacherRepository, updateService) {
         window.removeEventListener("resize", handlePaperResize);
         renderTemplateEditor(templateData);
       };
-      attachPageBackListener(returnToEditor);
-      document.getElementById("start-header-back").addEventListener("click", returnToEditor);
-      app.querySelectorAll("[data-continuation-part]").forEach((button) => {
-        button.addEventListener("click", () => renderTemplateSectionEditor("continuation", button.dataset.continuationPart));
-      });
+      if (sectionKey !== "continuation") {
+        attachPageBackListener(returnToEditor);
+        app.querySelector("#start-header-back").addEventListener("click", returnToEditor);
+      }
+      if (sectionKey === "continuation") editorRoot.cleanup = () => window.removeEventListener("resize", handlePaperResize);
     }
 
     /* تفتح محرر القسم المطلوب من أقسام قالب الاختبار. */
