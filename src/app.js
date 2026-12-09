@@ -1632,7 +1632,7 @@ export function startApplication(teacherRepository, updateService) {
     }
   }
 
-  /* يعرض صفحات القالب مجمعة من أقسام البداية والأسئلة والتكملة والنهاية. */
+  /* يقيس بطاقات كل قسم ثم يوزع وحدات الأسئلة الكاملة على صفحات الورقة. */
   function renderTemplatePreview(template, onBack) {
     const paperSizes = {
       A3: { width: 297, height: 420, maxWidth: 1123 },
@@ -1669,10 +1669,9 @@ export function startApplication(teacherRepository, updateService) {
     const physicalWidthPx = paper.width * 96 / 25.4;
     const physicalHeightPx = paper.height * 96 / 25.4;
     const usableWidthMm = Math.max(1, paper.width - margins.left - margins.right);
-    const usableHeightMm = Math.max(1, paper.height - margins.top - margins.bottom);
     const pageScale = Math.min(1, Math.max(0.1, (frame.clientWidth || paper.maxWidth) / physicalWidthPx));
 
-    /* يرسم البطاقات بنفس قياسات وألوان محرر القسم. */
+    /* يرسم البطاقات بقياسات المحرر ويعيد الارتفاع الفعلي للمحتوى بالمليمتر. */
     function renderCards(section, cardsData) {
       const cards = cardsData.cards || [];
       cards.forEach((card, index) => {
@@ -1681,7 +1680,7 @@ export function startApplication(teacherRepository, updateService) {
         element.textContent = card.text;
         element.style.position = card.position ? "absolute" : "relative";
         element.style.boxSizing = "border-box";
-        element.style.flex = card.position ? "0 0 auto" : "0 0 auto";
+        element.style.flex = "0 0 auto";
         element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
         if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
         element.style.zIndex = String(index + 1);
@@ -1722,19 +1721,93 @@ export function startApplication(teacherRepository, updateService) {
       });
       const bottomMm = [...section.children].reduce((bottom, item) => {
         const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
-        return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
+        return Math.max(bottom, (item.offsetTop + item.offsetHeight) * 25.4 / 96 + marginBottom);
       }, 0);
-      section.style.height = Math.max(Number.parseFloat(section.style.minHeight) || 10, bottomMm) + "mm";
+      const minHeight = Number.parseFloat(section.style.minHeight) || 0;
+      section.style.height = Math.max(minHeight, bottomMm) + "mm";
+      return Math.max(minHeight, bottomMm);
     }
 
-    /* ينشئ صفحة فعلية ثم يضع كل قسم في موضعه مع هوامش الورقة. */
-    function createPage(pageNumber) {
+    /* يقيس البطاقة منفردة حتى يمكن نقل السؤال كوحدة دون قصه بين صفحتين. */
+    function measureCard(card) {
+      const host = document.createElement("section");
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;visibility:hidden;";
+      const measuredCard = { ...card, position: card.position ? { ...card.position, y: 0 } : null };
+      host.style.position = "fixed";
+      document.body.append(host);
+      const height = renderCards(host, { cards: [measuredCard] });
+      host.remove();
+      return Math.max(1, height);
+    }
+
+    /* يجمع البطاقات المتداخلة رأسياً في وحدة واحدة ويحافظ على مواضعها النسبية. */
+    function createQuestionBlocks() {
+      const cards = sections.questions.cards || [];
+      if (!cards.length) return [{ cards: [], height: 30, minHeight: 30, index: 0 }];
+      const entries = cards.map((card, index) => ({
+        card, index,
+        top: card.position ? card.position.y : null,
+        height: measureCard(card)
+      }));
+      const positioned = entries.filter((entry) => entry.top !== null).sort((a, b) => a.top - b.top || a.index - b.index);
+      const groups = [];
+      positioned.forEach((entry) => {
+        const last = groups[groups.length - 1];
+        const bottom = entry.top + entry.height;
+        if (last && entry.top < last.bottom) {
+          last.entries.push(entry);
+          last.bottom = Math.max(last.bottom, bottom);
+        } else {
+          groups.push({ top: entry.top, bottom, entries: [entry], index: entry.index });
+        }
+      });
+      const blocks = groups.map((group) => {
+        const groupedCards = group.entries.map(({ card }) => ({
+          ...card,
+          position: { ...card.position, y: Math.max(0, card.position.y - group.top) }
+        }));
+        return { cards: groupedCards, height: Math.max(0, group.bottom - group.top), index: group.index };
+      });
+      entries.filter((entry) => entry.top === null).forEach((entry) => {
+        blocks.push({ cards: [entry.card], height: entry.height, index: entry.index });
+      });
+      blocks.sort((a, b) => a.index - b.index);
+      if (blocks.length) { blocks[0].height = Math.max(30, blocks[0].height); blocks[0].minHeight = 30; }
+      return blocks;
+    }
+
+    /* ينشئ قسماً بقياسه الحقيقي مع مساحة الهامش المحددة في المحرر. */
+    function makeSection(name, cardsData, minHeight = 10, edgeMargin = 0, alignBottom = false) {
+      const section = document.createElement("section");
+      section.className = "template-preview-section template-preview-section-" + name;
+      section.setAttribute("aria-label", name);
+      section.style.position = "relative";
+      section.style.boxSizing = "border-box";
+      section.style.flex = "0 0 auto";
+      section.style.width = usableWidthMm + "mm";
+      section.style.marginInline = "auto";
+      section.style.minHeight = minHeight + "mm";
+      section.style.overflow = "visible";
+      section.style.display = "flex";
+      section.style.alignItems = "flex-start";
+      section.style.alignContent = "flex-start";
+      section.style.flexWrap = "wrap";
+      if (edgeMargin) section.style[ name === "start" || name === "continuation-second" ? "marginTop" : "marginBottom" ] = edgeMargin + "mm";
+      if (alignBottom) {
+        section.style.display = "flex";
+        section.style.flexDirection = "column";
+        section.style.justifyContent = "flex-end";
+      }
+      return section;
+    }
+
+    /* يبني ورقة كاملة ويثبت الترويسات في الحواف المطلوبة. */
+    function createPage(pageNumber, pageCount, questionBlocks) {
       const stage = document.createElement("div");
       stage.className = "template-preview-page-stage";
       stage.style.width = physicalWidthPx * pageScale + "px";
       stage.style.height = physicalHeightPx * pageScale + "px";
       stage.style.marginInline = "auto";
-
       const sheet = document.createElement("div");
       sheet.className = "template-preview-sheet";
       sheet.style.width = physicalWidthPx + "px";
@@ -1746,54 +1819,109 @@ export function startApplication(teacherRepository, updateService) {
       sheet.style.flexDirection = "column";
       sheet.style.boxSizing = "border-box";
       sheet.style.overflow = "hidden";
-
-      const makeSection = (name, minHeight = name === "questions" ? 30 : 10) => {
-        const section = document.createElement("section");
-        section.className = "template-preview-section template-preview-section-" + name;
-        section.setAttribute("aria-label", name);
-        section.style.position = "relative";
-        section.style.boxSizing = "border-box";
-        section.style.flex = "0 0 auto";
-        section.style.width = usableWidthMm + "mm";
-        section.style.marginInline = "auto";
-        section.style.minHeight = minHeight + "mm";
-        section.style.overflow = "visible";
-        return section;
-      };
-
-      if (pageNumber === 1) {
-        const startSection = makeSection("start");
-        startSection.style.marginTop = margins.top + "mm";
-        renderCards(startSection, sections.start);
-        const questionSection = makeSection("questions");
-        renderCards(questionSection, sections.questions);
-        const continuationSection = makeSection("continuation-first");
-        continuationSection.style.marginBottom = margins.bottom + "mm";
-        continuationSection.style.display = "flex";
-        continuationSection.style.flexDirection = "column";
-        continuationSection.style.justifyContent = "flex-end";
-        renderCards(continuationSection, sections.continuationFirst);
-        sheet.append(startSection, questionSection, continuationSection);
-      } else {
-        const continuationSection = makeSection("continuation-second");
-        continuationSection.style.marginTop = margins.top + "mm";
-        renderCards(continuationSection, sections.continuationSecond);
-        const questionSection = makeSection("questions");
-        renderCards(questionSection, sections.questions);
-        const endSection = makeSection("end");
-        endSection.style.marginBottom = margins.bottom + "mm";
-        endSection.style.display = "flex";
-        endSection.style.flexDirection = "column";
-        endSection.style.justifyContent = "flex-end";
-        renderCards(endSection, sections.end);
-        sheet.append(continuationSection, questionSection, endSection);
-      }
       stage.append(sheet);
       pages.append(stage);
+      if (pageNumber === 1) {
+        const startSection = makeSection("start", sections.start, 10, margins.top);
+        sheet.append(startSection);
+        renderCards(startSection, sections.start);
+      } else {
+        const continuationTop = makeSection("continuation-second", sections.continuationSecond, 10, margins.top);
+        sheet.append(continuationTop);
+        renderCards(continuationTop, sections.continuationSecond);
+      }
+      questionBlocks.forEach((block) => {
+        const questionSection = document.createElement("section");
+        questionSection.className = "template-preview-section template-preview-section-questions";
+        questionSection.setAttribute("aria-label", "questions");
+        questionSection.style.position = "relative";
+        questionSection.style.boxSizing = "border-box";
+        questionSection.style.flex = "0 0 auto";
+        questionSection.style.width = usableWidthMm + "mm";
+        questionSection.style.marginInline = "auto";
+        questionSection.style.minHeight = (block.minHeight || 0) + "mm";
+        questionSection.style.display = "flex";
+        questionSection.style.alignItems = "flex-start";
+        questionSection.style.alignContent = "flex-start";
+        questionSection.style.flexWrap = "wrap";
+        questionSection.style.overflow = "visible";
+        sheet.append(questionSection);
+        renderCards(questionSection, { cards: block.cards });
+      });
+      const bottomSpacer = document.createElement("div");
+      bottomSpacer.style.flex = "1 1 auto";
+      bottomSpacer.style.minHeight = "0";
+      sheet.append(bottomSpacer);
+      if (pageNumber === pageCount) {
+        const endSection = makeSection("end", sections.end, 10, margins.bottom, true);
+        sheet.append(endSection);
+        renderCards(endSection, sections.end);
+      } else {
+        const continuationBottom = makeSection("continuation-first", sections.continuationFirst, 10, margins.bottom, true);
+        sheet.append(continuationBottom);
+        renderCards(continuationBottom, sections.continuationFirst);
+      }
     }
 
-    createPage(1);
-    createPage(2);
+    /* يوزع وحدات الأسئلة دون تقسيمها، ويكرر ترويسة التكملة في كل حد بين صفحتين. */
+    function paginateQuestions(blocks) {
+      const startHeight = measureCardSection(sections.start, 10);
+      const endHeight = measureCardSection(sections.end, 10);
+      const continuationBottomHeight = measureCardSection(sections.continuationFirst, 10);
+      const continuationTopHeight = measureCardSection(sections.continuationSecond, 10);
+      const pageBodyHeight = paper.height - margins.top - margins.bottom;
+      const totalQuestionsHeight = blocks.reduce((sum, block) => sum + block.height, 0);
+      const singlePageCapacity = pageBodyHeight - startHeight - endHeight;
+      const firstPageCapacity = pageBodyHeight - startHeight - continuationBottomHeight;
+      const middlePageCapacity = pageBodyHeight - continuationTopHeight - continuationBottomHeight;
+      const lastPageCapacity = pageBodyHeight - continuationTopHeight - endHeight;
+      if (blocks.some((block) => block.height > Math.max(firstPageCapacity, middlePageCapacity, lastPageCapacity))) {
+        return null;
+      }
+      if (totalQuestionsHeight <= singlePageCapacity) return [blocks];
+      const result = [];
+      let cursor = 0;
+      let firstUsed = 0;
+      while (cursor < blocks.length - 1 && firstUsed + blocks[cursor].height <= firstPageCapacity) {
+        firstUsed += blocks[cursor].height;
+        cursor += 1;
+        if (totalQuestionsHeight - firstUsed <= lastPageCapacity) break;
+      }
+      result.push(blocks.slice(0, cursor));
+      while (blocks.slice(cursor).reduce((sum, block) => sum + block.height, 0) > lastPageCapacity) {
+        let used = 0;
+        let next = cursor;
+        const remainingHeight = blocks.slice(cursor).reduce((sum, block) => sum + block.height, 0);
+        while (next < blocks.length - 1 && used + blocks[next].height <= middlePageCapacity) {
+          used += blocks[next].height;
+          next += 1;
+          if (remainingHeight - used <= lastPageCapacity) break;
+        }
+        if (next === cursor) return null;
+        result.push(blocks.slice(cursor, next));
+        cursor = next;
+      }
+      result.push(blocks.slice(cursor));
+      return result;
+    }
+
+    /* يقيس ارتفاع الترويسة بعد تطبيق عرض الورقة نفسه المستخدم في المعاينة. */
+    function measureCardSection(cardsData, minHeight) {
+      const host = document.createElement("section");
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;visibility:hidden;min-height:" + minHeight + "mm;";
+      document.body.append(host);
+      const height = renderCards(host, cardsData);
+      host.remove();
+      return height;
+    }
+
+    const blocks = createQuestionBlocks();
+    const pageGroups = paginateQuestions(blocks);
+    if (!pageGroups) {
+      showToast("ارتفاع أحد الأسئلة يتجاوز المساحة المتاحة في الورقة.", "error");
+    } else {
+      pageGroups.forEach((group, index) => createPage(index + 1, pageGroups.length, group));
+    }
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
