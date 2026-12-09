@@ -1175,8 +1175,6 @@ export function startApplication(teacherRepository, updateService) {
             line.style.borderTopWidth = element.thickness + "mm";
             node.append(line);
           }
-          if (element.widthMode === "content") measureContentWidth(element, node);
-          if (element.id === selectedElementId) attachElementDragHandle(element, node);
           node.addEventListener("click", (event) => {
             event.stopPropagation();
             if (selectedElementId === element.id) return;
@@ -1189,6 +1187,8 @@ export function startApplication(teacherRepository, updateService) {
             renderSelectionToolbar();
           });
           headerContent.append(node);
+          if (element.widthMode === "content") measureContentWidth(element, node);
+          if (element.id === selectedElementId) attachElementDragHandle(element, node);
         });
         updateSectionHeight();
         renderSelectionToolbar();
