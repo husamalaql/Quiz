@@ -50,7 +50,8 @@ function normalizeStartHeader(source) {
       y: Math.max(0, Math.min(420, Number(element?.y ?? element?.position?.y) || 0)),
       width: Math.max(1, Math.min(297, Number(element?.width ?? element?.layout?.width) || (type === "image" ? 40 : 60))),
       height: Math.max(1, Math.min(420, Number(element?.height ?? element?.layout?.height) || (type === "image" ? 25 : 10))),
-      thickness: Math.max(0.05, Math.min(10, Number(element?.thickness) || 0.25))
+      thickness: Math.max(0.05, Math.min(10, Number(element?.thickness) || 0.25)),
+      widthMode: ["content", "window"].includes(element?.widthMode) ? element.widthMode : "fixed"
     };
   });
   return { elements };
@@ -1058,14 +1059,81 @@ export function startApplication(teacherRepository, updateService) {
         paperStage.style.height = (currentEditorHeightPx * paperZoom) + "px";
       }
 
+      /* يقيس عرض المحتوى النصي أو الصورة ثم يحفظه بوحدة المليمتر. */
+      function measureContentWidth(element, node) {
+        if (element.type === "text") {
+          const text = node.querySelector(".section-element-text");
+          if (!text) return;
+          node.style.width = "max-content";
+          node.style.maxWidth = Math.max(1, usableWidthMm - element.x) + "mm";
+          text.style.width = "max-content";
+          text.style.maxWidth = "100%";
+          const measuredWidth = node.getBoundingClientRect().width * 25.4 / 96;
+          element.width = Math.max(10, Math.min(usableWidthMm - element.x, measuredWidth));
+          node.style.width = element.width + "mm";
+          text.style.width = "100%";
+        } else if (element.type === "image") {
+          const image = node.querySelector("img");
+          if (image?.naturalWidth && image?.naturalHeight) {
+            const naturalWidth = element.height * image.naturalWidth / image.naturalHeight;
+            element.width = Math.max(1, Math.min(usableWidthMm - element.x, naturalWidth));
+            node.style.width = element.width + "mm";
+          }
+        }
+      }
+
+      /* يضيف مقبض سحب واضحاً للمكون المحدد ويدعم اللمس والفأرة. */
+      function attachElementDragHandle(element, node) {
+        const handle = document.createElement("button");
+        handle.type = "button";
+        handle.className = "section-element-drag-handle";
+        handle.setAttribute("aria-label", "تحريك المكون");
+        handle.title = "اسحب لتحريك المكون";
+        handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 5 8l3 3M5 8h14M16 19l3-3-3-3m3 3H5M12 3v18M9 6l3-3 3 3M9 18l3 3 3-3"/></svg>';
+        handle.addEventListener("click", (event) => event.stopPropagation());
+        handle.addEventListener("pointerdown", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          selectedElementId = element.id;
+          renderSelectionToolbar();
+          const startX = event.clientX;
+          const startY = event.clientY;
+          const originX = element.x;
+          const originY = element.y;
+          const pixelsToMm = 25.4 / (96 * paperZoom);
+          handle.setPointerCapture(event.pointerId);
+          const move = (moveEvent) => {
+            const maxX = element.widthMode === "window" ? 0 : Math.max(0, usableWidthMm - element.width);
+            element.x = Math.max(0, Math.min(maxX, originX + (moveEvent.clientX - startX) * pixelsToMm));
+            element.y = Math.max(0, Math.min(420, originY + (moveEvent.clientY - startY) * pixelsToMm));
+            node.style.left = element.x + "mm";
+            node.style.top = element.y + "mm";
+            updateSectionHeight();
+          };
+          const finish = () => {
+            handle.removeEventListener("pointermove", move);
+            handle.removeEventListener("pointerup", finish);
+            handle.removeEventListener("pointercancel", finish);
+            if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+          };
+          handle.addEventListener("pointermove", move);
+          handle.addEventListener("pointerup", finish);
+          handle.addEventListener("pointercancel", finish);
+        });
+        node.append(handle);
+      }
+
       function renderElements() {
         headerContent.innerHTML = "";
         sectionData.elements.forEach((element, index) => {
           const node = document.createElement("div");
           node.className = "section-element section-element-" + element.type + (element.id === selectedElementId ? " is-selected" : "");
           node.dataset.elementId = element.id;
-          element.x = Math.max(0, Math.min(element.x, usableWidthMm - 1));
-          element.width = Math.max(1, Math.min(element.width, usableWidthMm - element.x));
+          element.widthMode = ["content", "window"].includes(element.widthMode) ? element.widthMode : "fixed";
+          element.x = element.widthMode === "window" ? 0 : Math.max(0, Math.min(element.x, usableWidthMm - 1));
+          element.width = element.widthMode === "window"
+            ? usableWidthMm
+            : Math.max(1, Math.min(element.width, usableWidthMm - element.x));
           node.style.position = "absolute";
           node.style.left = element.x + "mm";
           node.style.top = element.y + "mm";
@@ -1083,6 +1151,7 @@ export function startApplication(teacherRepository, updateService) {
               image.style.height = "100%";
               image.style.objectFit = "contain";
               node.append(image);
+              if (element.widthMode === "content") image.addEventListener("load", () => measureContentWidth(element, node), { once: true });
             }
           } else if (element.type === "text") {
             node.style.height = element.height + "mm";
@@ -1095,6 +1164,7 @@ export function startApplication(teacherRepository, updateService) {
             text.textContent = element.text;
             text.addEventListener("input", () => {
               element.text = text.innerText;
+              if (element.widthMode === "content") measureContentWidth(element, node);
               updateSectionHeight();
             });
             node.append(text);
@@ -1111,10 +1181,14 @@ export function startApplication(teacherRepository, updateService) {
             selectedElementId = element.id;
             headerContent.querySelectorAll(".section-element").forEach((item) => {
               item.classList.toggle("is-selected", item.dataset.elementId === selectedElementId);
+              item.querySelector(".section-element-drag-handle")?.remove();
             });
+            attachElementDragHandle(element, node);
             renderSelectionToolbar();
           });
           headerContent.append(node);
+          if (element.widthMode === "content") measureContentWidth(element, node);
+          if (element.id === selectedElementId) attachElementDragHandle(element, node);
         });
         updateSectionHeight();
         renderSelectionToolbar();
@@ -1135,7 +1209,8 @@ export function startApplication(teacherRepository, updateService) {
           y: sectionData.elements.length ? lastBottom + 2 : 0,
           width,
           height: type === "image" ? 25 : 10,
-          thickness: 0.25
+          thickness: 0.25,
+          widthMode: "fixed"
         };
         sectionData.elements.push(element);
         selectedElementId = element.id;
@@ -1177,6 +1252,24 @@ export function startApplication(teacherRepository, updateService) {
         addField("width", "العرض (ملم)", element.width, 1, usableWidthMm, "0.5");
         if (element.type === "line") addField("thickness", "السماكة (ملم)", element.thickness, 0.05, 10, "0.05");
         else addField("height", "الارتفاع (ملم)", element.height, 1, 420, "0.5");
+        const modeLabel = document.createElement("label");
+        modeLabel.className = "element-dimensions-field element-width-mode-field";
+        const modeCaption = document.createElement("span");
+        modeCaption.textContent = "طريقة تحديد العرض";
+        const modeSelect = document.createElement("select");
+        modeSelect.className = "element-width-mode-select";
+        [["fixed", "مقاس يدوي"], ["content", "حسب المحتوى"], ["window", "حسب عرض النافذة"]].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          option.disabled = element.type === "line" && value === "content";
+          modeSelect.append(option);
+        });
+        modeSelect.value = element.widthMode || "fixed";
+        modeSelect.addEventListener("change", () => { fields.width.disabled = modeSelect.value !== "fixed"; });
+        fields.width.disabled = modeSelect.value !== "fixed";
+        modeLabel.append(modeCaption, modeSelect);
+        body.append(modeLabel);
         await showCustomDialog({
           title: "أبعاد المكون",
           body,
@@ -1188,11 +1281,18 @@ export function startApplication(teacherRepository, updateService) {
               type: "success",
               onClick: () => {
                 const values = Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, Number(input.value)]));
-                if (Object.values(values).some((value) => !Number.isFinite(value) || value <= 0)) {
+                const requiredValues = Object.entries(values).filter(([key]) => key !== "width" || modeSelect.value === "fixed");
+                if (requiredValues.some(([, value]) => !Number.isFinite(value) || value <= 0)) {
                   showToast("أدخل أبعاداً صحيحة أكبر من صفر.", "warning");
                   return false;
                 }
-                element.width = Math.min(usableWidthMm - element.x, Math.max(1, values.width));
+                element.widthMode = modeSelect.value;
+                if (element.widthMode === "window") {
+                  element.x = 0;
+                  element.width = usableWidthMm;
+                } else if (element.widthMode === "fixed") {
+                  element.width = Math.min(usableWidthMm - element.x, Math.max(1, values.width));
+                }
                 if (element.type === "line") element.thickness = Math.max(0.05, Math.min(10, values.thickness));
                 else element.height = Math.max(1, Math.min(420, values.height));
                 renderElements();
@@ -1204,23 +1304,24 @@ export function startApplication(teacherRepository, updateService) {
         });
       }
 
-      editor.querySelectorAll("[data-element-action]").forEach((button) => {
-        button.addEventListener("click", () => {
-          const action = button.dataset.elementAction;
-          if (action === "image" || action === "text" || action === "line") {
-            addElement(action);
-            return;
-          }
-          if (action === "dimensions") {
-            void openDimensionsDialog();
-            return;
-          }
-          if (action === "delete" && selectedElementId) {
-            sectionData.elements = sectionData.elements.filter((element) => element.id !== selectedElementId);
-            selectedElementId = null;
-            renderElements();
-          }
-        });
+      /* يستخدم تفويض الأحداث حتى تعمل أزرار التحديد التي يعاد إنشاؤها ديناميكياً. */
+      toolbar.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-element-action]");
+        if (!button || !toolbar.contains(button)) return;
+        const action = button.dataset.elementAction;
+        if (action === "image" || action === "text" || action === "line") {
+          addElement(action);
+          return;
+        }
+        if (action === "dimensions") {
+          void openDimensionsDialog();
+          return;
+        }
+        if (action === "delete" && selectedElementId) {
+          sectionData.elements = sectionData.elements.filter((element) => element.id !== selectedElementId);
+          selectedElementId = null;
+          renderElements();
+        }
       });
 
       imageInput.addEventListener("change", () => {
