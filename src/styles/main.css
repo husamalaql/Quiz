@@ -362,8 +362,7 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-preview-page-stage { position: relative; flex: 0 0 auto; }
 .template-preview-sheet { position: absolute; top: 0; left: 0; background: #fff; border: 1px solid #d6dce6; box-shadow: 0 5px 22px rgb(24 39 75 / 12%); }
 .template-preview-section { min-width: 0; }
-.template-preview-section-questions { border-top: 1px dashed #e5eaf1; border-bottom: 1px dashed #e5eaf1; }
-.template-preview-section-continuation-first, .template-preview-section-continuation-second { border-top: 1px dashed #b9c7da; border-bottom: 1px dashed #b9c7da; }
+
 
 
 /* يعرض منطقتي يتبع كقصاصتين ورقيتين، مع شريط أدوات واحد يخدم آخر منطقة تم النقر عليها. */
