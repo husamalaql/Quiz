@@ -1878,25 +1878,20 @@ export function startApplication(teacherRepository, updateService) {
       const result = [];
       let cursor = 0;
       let firstUsed = 0;
-      while (cursor < blocks.length && firstUsed + blocks[cursor].height <= firstPageCapacity &&
-        totalQuestionsHeight - (firstUsed + blocks[cursor].height) > lastPageCapacity) {
+      while (cursor < blocks.length - 1 && firstUsed + blocks[cursor].height <= firstPageCapacity) {
         firstUsed += blocks[cursor].height;
         cursor += 1;
-      }
-      if (cursor < blocks.length && firstUsed + blocks[cursor].height <= firstPageCapacity &&
-        totalQuestionsHeight - firstUsed > lastPageCapacity) {
-        firstUsed += blocks[cursor].height;
-        cursor += 1;
+        if (totalQuestionsHeight - firstUsed <= lastPageCapacity) break;
       }
       result.push(blocks.slice(0, cursor));
       while (blocks.slice(cursor).reduce((sum, block) => sum + block.height, 0) > lastPageCapacity) {
         let used = 0;
         let next = cursor;
         const remainingHeight = blocks.slice(cursor).reduce((sum, block) => sum + block.height, 0);
-        while (next < blocks.length && used + blocks[next].height <= middlePageCapacity &&
-          remainingHeight - (used + blocks[next].height) > lastPageCapacity) {
+        while (next < blocks.length - 1 && used + blocks[next].height <= middlePageCapacity) {
           used += blocks[next].height;
           next += 1;
+          if (remainingHeight - used <= lastPageCapacity) break;
         }
         if (next === cursor) return null;
         result.push(blocks.slice(cursor, next));
