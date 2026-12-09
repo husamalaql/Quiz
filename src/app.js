@@ -938,14 +938,16 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
+        <nav class="continuation-shared-toolbar" id="continuation-shared-toolbar" aria-label="أدوات تحرير القسم"></nav>
         <main class="template-continuation-editors">
-          <section class="template-continuation-editor" id="continuation-first-editor"></section>
-          <section class="template-continuation-editor" id="continuation-second-editor"></section>
+          <section class="template-continuation-editor" id="continuation-first-editor"><div class="continuation-editor-instance"></div></section>
+          <section class="template-continuation-editor" id="continuation-second-editor"><div class="continuation-editor-instance"></div></section>
         </main>`;
-      const firstEditor = app.querySelector("#continuation-first-editor");
-      const secondEditor = app.querySelector("#continuation-second-editor");
-      renderTemplateSectionEditorInstance("continuation", "firstPage", firstEditor);
-      renderTemplateSectionEditorInstance("continuation", "secondPage", secondEditor);
+      const firstEditor = app.querySelector("#continuation-first-editor .continuation-editor-instance");
+      const secondEditor = app.querySelector("#continuation-second-editor .continuation-editor-instance");
+      const sharedToolbar = app.querySelector("#continuation-shared-toolbar");
+      renderTemplateSectionEditorInstance("continuation", "firstPage", firstEditor, sharedToolbar, true);
+      renderTemplateSectionEditorInstance("continuation", "secondPage", secondEditor, sharedToolbar, false);
       app.querySelector("#continuation-editor-save").addEventListener("click", async () => {
         if (!templateData.id || !templateData.name?.trim()) {
           showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning");
@@ -968,7 +970,7 @@ export function startApplication(teacherRepository, updateService) {
       app.querySelector("#continuation-editor-back").addEventListener("click", returnToEditor);
     }
 
-    function renderTemplateSectionEditorInstance(sectionKey = "start", continuationPart = "firstPage", editorRoot = app) {
+    function renderTemplateSectionEditorInstance(sectionKey = "start", continuationPart = "firstPage", editorRoot = app, sharedToolbarHost = null, activateInitially = false) {
       const app = editorRoot;
       const sectionTitles = {
         start: "ترويسة البداية",
@@ -1023,7 +1025,6 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        ${sectionKey === "continuation" ? '<div class="continuation-editor-caption">' + (continuationPart === "firstPage" ? "أسفل الصفحة الأولى" : "أعلى الصفحة الثانية") + '</div>' : ""}
         <nav class="card-designer-toolbar" aria-label="أدوات تحرير القسم">
           <div class="card-toolbar-groups">
             <section class="card-toolbar-group" aria-label="إدارة البطاقات">
@@ -1121,7 +1122,10 @@ export function startApplication(teacherRepository, updateService) {
       const fitPaperToScreen = () => {
         const availableWidth = Math.max(1, paperScroll.clientWidth - 12);
         const availableHeight = Math.max(1, paperScroll.clientHeight - 12);
-        applyPaperZoom(Math.min(availableWidth / paperWidthPx, availableHeight / currentEditorHeightPx));
+        const fitScale = sectionKey === "continuation"
+          ? availableWidth / paperWidthPx
+          : Math.min(availableWidth / paperWidthPx, availableHeight / currentEditorHeightPx);
+        applyPaperZoom(fitScale);
         paperScroll.scrollLeft = 0;
         paperScroll.scrollTop = 0;
       };
@@ -1552,6 +1556,17 @@ export function startApplication(teacherRepository, updateService) {
       });
       renderCards();
       renderToolPanel();
+      if (sharedToolbarHost && sectionKey === "continuation") {
+        const sectionToolbar = app.querySelector(".card-designer-toolbar");
+        const activateSection = () => {
+          if (sectionToolbar.parentElement !== sharedToolbarHost) sharedToolbarHost.replaceChildren(sectionToolbar);
+          editorRoot.classList.add("is-active-paper");
+          const sibling = editorRoot.parentElement?.parentElement?.querySelectorAll(".template-continuation-editor");
+          sibling?.forEach((item) => item.classList.toggle("is-active-paper", item === editorRoot.parentElement));
+        };
+        paperScroll.addEventListener("pointerdown", activateSection);
+        if (activateInitially) activateSection();
+      }
       requestAnimationFrame(fitPaperToScreen);
       let pinchStartDistance = 0;
       let pinchStartZoom = 1;
