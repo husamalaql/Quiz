@@ -717,18 +717,9 @@ export function startApplication(teacherRepository, updateService) {
 
   /* ينشئ قالباً جديداً أو يفتح بيانات قالب محفوظ مع الحفاظ على إعداداته. */
   function renderTemplateEditor(savedTemplate = null) {
-    /* يجهز بنية ترويسة البداية مع الحفاظ على إعدادات القالب المحفوظة. */
-    function createStartHeaderCell() {
-      return { type: "text", text: "", imageDataUrl: "", border: { enabled: true, color: "#9aa8ba" } };
-    }
-
+    /* ينشئ قسماً جديداً فارغاً وفق نموذج العناصر البسيط. */
     function createDefaultStartHeader() {
-      return {
-        columnCount: 1,
-        columns: [{ rows: [createStartHeaderCell()] }],
-        typography: { fontSize: 14, fontWeight: "400", lineHeight: 1.4 },
-        textMargins: { top: 6, right: 6, bottom: 6, left: 6 }
-      };
+      return { elements: [] };
     }
 
 
