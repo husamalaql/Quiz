@@ -186,13 +186,13 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 /* ينسق مساحة تحرير القسم وشريط الإضافات البسيط والعناصر المحددة. */
 .template-start-header-page { display:flex; flex-direction:column; box-sizing:border-box; width:100%; height:100dvh; min-height:0; overflow:hidden; background:#eef1f6; }
 .start-header-topbar, .element-editor-toolbar { flex:0 0 auto; }
-.element-editor-toolbar { position:relative; z-index:3; display:flex; flex-direction:row; align-items:stretch; justify-content:flex-start; gap:4px; min-width:0; padding:5px 7px; background:#fff; border-bottom:1px solid #d5dce6; box-shadow:0 2px 6px rgb(20 35 60 / 7%); }
+.element-editor-toolbar { position:relative; z-index:3; display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:stretch; gap:4px; min-width:0; padding:5px 7px; background:#fff; border-bottom:1px solid #d5dce6; box-shadow:0 2px 6px rgb(20 35 60 / 7%); }
 .element-toolbar-group { display:flex; flex:0 0 auto; align-items:center; gap:6px; min-width:0; }
 .element-insert-group { width:max-content; }
-.element-tools-group { max-width:calc(100% - 10px); padding-inline-start:6px; border-inline-start:1px solid #e7ebf1; }
+.element-tools-group { min-width:0; overflow:hidden; padding-inline-start:6px; border-inline-start:1px solid #e7ebf1; }
 .element-toolbar-title { flex:0 0 auto; color:#69778d; font-size:11px; font-weight:700; white-space:nowrap; }
 .element-insert-toolbar, .element-selection-toolbar { display:flex; flex:0 0 auto; align-items:center; justify-content:flex-start; gap:6px; min-height:42px; padding:2px 3px; }
-.element-selection-toolbar { max-width:100%; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain; touch-action:pan-x; scrollbar-width:thin; }
+.element-selection-toolbar { flex:1 1 auto; min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain; touch-action:pan-x; scrollbar-width:thin; }
 .element-selection-toolbar[hidden] { display:none; }
 .element-tool-button { position:relative; display:grid; place-items:center; flex:0 0 38px; width:38px; height:36px; padding:7px; color:#46546a; background:#f7f9fc; border:1px solid transparent; border-radius:8px; cursor:pointer; transition:color 140ms ease,background 140ms ease,border-color 140ms ease; }
 .element-tool-button:hover, .element-tool-button:focus-visible { color:#174ea6; background:#edf3fc; border-color:#c7d7ee; outline:0; }
