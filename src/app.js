@@ -1899,7 +1899,6 @@ export function startApplication(teacherRepository, updateService) {
       cards.forEach((card, index) => {
         const element = document.createElement("div");
         element.className = "preview-header-card";
-        element.textContent = card.text;
         element.style.position = card.position ? "absolute" : "relative";
         element.style.boxSizing = "border-box";
         element.style.flex = "0 0 auto";
@@ -1913,7 +1912,7 @@ export function startApplication(teacherRepository, updateService) {
         }
         element.style.backgroundSize = "cover";
         element.style.backgroundPosition = "center";
-        element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+        element.style.border = "none";
         element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
         element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((value)=>value+"mm").join(" ");
         element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((value)=>value+"mm").join(" ");
@@ -1925,20 +1924,85 @@ export function startApplication(teacherRepository, updateService) {
         element.style.color = colorWithOpacity(card.typography.color, card.typography.colorOpacity);
         element.style.fontSize = card.typography.fontSize + "px";
         element.style.fontWeight = card.typography.fontWeight;
+        element.style.fontFamily = card.typography.fontFamily;
+        element.style.lineHeight = String(card.typography.lineHeight);
+        element.style.letterSpacing = card.typography.letterSpacing + "px";
         element.style.direction = card.typography.direction;
         element.style.textAlign = card.typography.textAlign;
         element.style.wordSpacing = card.typography.wordSpacing;
         element.style.whiteSpace = "pre-wrap";
         element.style.overflowWrap = "anywhere";
-        if (card.contentImageDataUrl) {
+        const rows = Math.max(1, Number(card.grid?.rows) || 1);
+        const columns = Math.max(1, Number(card.grid?.columns) || 1);
+        const edgeOn = (key) => Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
+          ? Boolean(card.border.edges[key]) : card.border.enabled;
+        const grid = document.createElement("div");
+        grid.style.display = "grid";
+        grid.style.boxSizing = "border-box";
+        grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+        grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
+        grid.style.width = "100%";
+        grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : card.alignment.distribution === "content" ? "space-around" : "start";
+        const addCellBorders = (cell, row, column) => {
+          const sides = [["top", "h:" + row + ":" + column], ["right", "v:" + row + ":" + (column + 1)], ["bottom", "h:" + (row + 1) + ":" + column], ["left", "v:" + row + ":" + column]];
+          sides.forEach(([side, key]) => {
+            if (edgeOn(key) && card.border.width > 0) {
+              cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
+                card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
+            }
+          });
+        };
+        if (card.type === "image") {
+          const cell = document.createElement("div");
+          cell.style.boxSizing = "border-box";
+          cell.style.minWidth = "0";
+          addCellBorders(cell, 0, 0);
           const image = document.createElement("img");
           image.src = card.contentImageDataUrl;
           image.alt = "";
+          image.style.display = "block";
+          image.style.width = "100%";
           image.style.maxWidth = "100%";
-          image.style.height = "auto";
-          element.append(image);
+          image.style.height = card.layout.heightMode === "fixed" ? "100%" : "auto";
+          image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
+          image.style.opacity = String(card.imageOpacity / 100);
+          image.addEventListener("load", () => { section.dispatchEvent(new Event("previewcontentchange")); }, { once: true });
+          cell.append(image);
+          grid.append(cell);
+        } else {
+          const cellCount = rows * columns;
+          const cellData = Array.isArray(card.cells) && card.cells.length ? card.cells : [{ text: card.text || "" }];
+          for (let cellIndex = 0; cellIndex < cellCount; cellIndex += 1) {
+            const row = Math.floor(cellIndex / columns);
+            const column = cellIndex % columns;
+            const cell = document.createElement("div");
+            cell.style.position = "relative";
+            cell.style.display = "flex";
+            cell.style.flexDirection = "column";
+            cell.style.boxSizing = "border-box";
+            cell.style.minWidth = "0";
+            cell.style.minHeight = "18px";
+            addCellBorders(cell, row, column);
+            if (cellIndex === 0 && card.numbering.active) {
+              const marker = document.createElement("span");
+              const markers = { disc: "●", square: "■", circle: "○", "empty-square": "□" };
+              marker.textContent = markers[card.numbering.type] || (card.numbering.type === "letters" ? String.fromCharCode(65 + ((card.numbering.value - 1) % 26)) + "." : String(card.numbering.value) + ".");
+              marker.style.display = "inline-block";
+              marker.style.marginInlineEnd = "5px";
+              cell.append(marker);
+            }
+            const content = document.createElement("div");
+            content.style.boxSizing = "border-box";
+            content.style.minWidth = "0";
+            content.style.minHeight = "18px";
+            content.style.padding = "2px";
+            content.style.textAlign = card.alignment.horizontal;
+            content.textContent = cellData[cellIndex]?.text || "";
+            cell.append(content);
+            grid.append(cell);
+          }
         }
-        if (card.text) element.append(document.createTextNode(card.text));
+        element.append(grid);
         section.append(element);
       });
       const bottomMm = [...section.children].reduce((bottom, item) => {
