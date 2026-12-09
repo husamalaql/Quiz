@@ -1490,7 +1490,7 @@ export function startApplication(teacherRepository, updateService) {
               edge.dataset.cardId = card.id;
               edge.title = "تبديل الحد";
               edge.setAttribute("aria-label", "تبديل الحد " + side);
-              edge.hidden = activeTool !== "border";
+              edge.hidden = activeTool !== "border" || card.id !== selectedCardId;
               cell.append(edge);
             });
             const image = document.createElement("img");
@@ -1571,7 +1571,8 @@ export function startApplication(teacherRepository, updateService) {
           element.addEventListener("click", () => {
             if (selectedCardId === card.id) return;
             selectedCardId = card.id;
-            paper.querySelectorAll(".header-design-card").forEach((item) => item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
+            if (activeTool === "border") renderCards();
+            else paper.querySelectorAll(".header-design-card").forEach((item) => item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
             renderToolPanel();
           });
           element.addEventListener("dragstart", (event) => {
