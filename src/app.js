@@ -1336,7 +1336,7 @@ export function startApplication(teacherRepository, updateService) {
     sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
     sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
     content.style.position = "relative";
-    content.style.minHeight = "42mm";
+    content.style.minHeight = "0";
     content.style.display = "flex";
     content.style.flexWrap = "wrap";
     content.style.alignContent = "flex-start";
@@ -1383,10 +1383,11 @@ export function startApplication(teacherRepository, updateService) {
       if (card.text) element.append(document.createTextNode(card.text));
       content.append(element);
     });
-    const previewRect = content.getBoundingClientRect();
-    const previewBottomMm = [...content.querySelectorAll(".preview-header-card")].reduce((bottom, item) =>
-      Math.max(bottom, (item.getBoundingClientRect().bottom - previewRect.top) * 25.4 / 96), 0);
-    content.style.minHeight = Math.max(42, previewBottomMm + 2) + "mm";
+    const previewBottomMm = [...content.querySelectorAll(".preview-header-card")].reduce((bottom, item) => {
+      const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
+      return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
+    }, 0);
+    content.style.height = previewBottomMm + "mm";
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
