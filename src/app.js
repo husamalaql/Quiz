@@ -1258,10 +1258,11 @@ export function startApplication(teacherRepository, updateService) {
         modeCaption.textContent = "طريقة تحديد العرض";
         const modeSelect = document.createElement("select");
         modeSelect.className = "element-width-mode-select";
-        [["fixed", "مقاس يدوي"], ["content", "حسب المحتوى"], ["window", "حسب عرض المساحة المتاحة"]].forEach(([value, label]) => {
+        [["fixed", "مقاس يدوي"], ["content", "حسب المحتوى"], ["window", "حسب عرض النافذة"]].forEach(([value, label]) => {
           const option = document.createElement("option");
           option.value = value;
           option.textContent = label;
+          option.disabled = element.type === "line" && value === "content";
           modeSelect.append(option);
         });
         modeSelect.value = element.widthMode || "fixed";
