@@ -1310,7 +1310,7 @@ export function startApplication(teacherRepository, updateService) {
       }, { passive: true });
     }
 
-  /* يقيس بطاقات كل قسم ثم يوزع وحدات الأسئلة الكاملة على صفحات الورقة. */
+  /* يقيس عناصر كل قسم ثم يوزع عناصر الأسئلة الكاملة على صفحات الورقة. */
   async function renderTemplatePreview(template, onBack) {
     const paperSizes = {
       A3: { width: 297, height: 420, maxWidth: 1123 },
@@ -1329,7 +1329,7 @@ export function startApplication(teacherRepository, updateService) {
       continuationSecond: normalizeStartHeader(template.continuation?.secondPage)
     };
     app.className = "template-preview-page";
-    app.innerHTML = `
+    app.innerHTML = \`
       <header class="settings-toolbar">
         <span aria-hidden="true"></span><h1>معاينة الورقة</h1>
         <button class="dashboard-toolbar-button" id="template-preview-back" type="button" aria-label="العودة" title="العودة">
@@ -1340,7 +1340,7 @@ export function startApplication(teacherRepository, updateService) {
         <div class="template-preview-sheet-frame" id="template-preview-sheet-frame">
           <div class="template-preview-pages" id="template-preview-pages"></div>
         </div>
-      </main>`;
+      </main>\`;
     const frame = document.getElementById("template-preview-sheet-frame");
     const pages = document.getElementById("template-preview-pages");
     frame.style.maxWidth = paper.maxWidth + "px";
@@ -1348,165 +1348,81 @@ export function startApplication(teacherRepository, updateService) {
     const physicalHeightPx = paper.height * 96 / 25.4;
     const usableWidthMm = Math.max(1, paper.width - margins.left - margins.right);
     const pageScale = Math.min(1, Math.max(0.1, (frame.clientWidth || paper.maxWidth) / physicalWidthPx));
-    const imageCards = Object.values(sections).flatMap((section) => section.cards || []).filter((card) => card.type === "image" && card.contentImageDataUrl);
-    await Promise.all(imageCards.map((card) => new Promise((resolve) => {
+    const images = Object.values(sections).flatMap((section) => section.elements || []).filter((element) => element.type === "image" && element.imageDataUrl);
+    await Promise.all(images.map((element) => new Promise((resolve) => {
       const image = new Image();
-      image.onload = () => {
-        const widthMm = Math.min(card.layout.width || 60, usableWidthMm);
-        card.previewImageHeightMm = card.layout.heightMode === "fixed"
-          ? card.layout.height
-          : (image.naturalWidth > 0 ? widthMm * image.naturalHeight / image.naturalWidth : 20);
-        resolve();
-      };
+      image.onload = resolve;
       image.onerror = resolve;
-      image.src = card.contentImageDataUrl;
+      image.src = element.imageDataUrl;
     })));
     if (!pages.isConnected) return;
 
-    /* يرسم البطاقات بقياسات المحرر ويعيد الارتفاع الفعلي للمحتوى بالمليمتر. */
-    function renderCards(section, cardsData) {
-      const cards = cardsData.cards || [];
-      cards.forEach((card, index) => {
-        const element = document.createElement("div");
-        element.className = "preview-header-card";
-        element.style.position = card.position ? "absolute" : "relative";
-        element.style.boxSizing = "border-box";
-        element.style.flex = "0 0 auto";
-        element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
-        if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
-        element.style.zIndex = String(index + 1);
-        const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
-        if (card.position) {
-          element.style.left = cardLeftMm + "mm";
-          element.style.top = Math.max(0, Math.min(card.position.y, 420)) + "mm";
-        }
-        element.style.backgroundSize = "cover";
-        element.style.backgroundPosition = "center";
-        element.style.border = "none";
-        element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
-        element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((value)=>value+"mm").join(" ");
-        element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((value)=>value+"mm").join(" ");
-        const maxCardWidthMm = Math.max(1, usableWidthMm - cardLeftMm - card.margin.left - card.margin.right);
-        element.style.maxWidth = maxCardWidthMm + "mm";
-        element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
-        element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
-        element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
-        element.style.color = colorWithOpacity(card.typography.color, card.typography.colorOpacity);
-        element.style.fontSize = card.typography.fontSize + "px";
-        element.style.fontWeight = card.typography.fontWeight;
-        element.style.fontFamily = card.typography.fontFamily;
-        element.style.lineHeight = String(card.typography.lineHeight);
-        element.style.letterSpacing = card.typography.letterSpacing + "px";
-        element.style.direction = card.typography.direction;
-        element.style.textAlign = card.typography.textAlign;
-        element.style.wordSpacing = card.typography.wordSpacing;
-        element.style.whiteSpace = "pre-wrap";
-        element.style.overflowWrap = "anywhere";
-        const rows = Math.max(1, Number(card.grid?.rows) || 1);
-        const columns = Math.max(1, Number(card.grid?.columns) || 1);
-        const edgeOn = (key) => Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
-          ? Boolean(card.border.edges[key]) : card.border.enabled;
-        const grid = document.createElement("div");
-        grid.style.display = "grid";
-        grid.style.boxSizing = "border-box";
-        grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
-        grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
-        grid.style.width = "100%";
-        grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : card.alignment.distribution === "content" ? "space-around" : "start";
-        const addCellBorders = (cell, row, column) => {
-          const sides = [["top", "h:" + row + ":" + column], ["right", "v:" + row + ":" + (column + 1)], ["bottom", "h:" + (row + 1) + ":" + column], ["left", "v:" + row + ":" + column]];
-          sides.forEach(([side, key]) => {
-            if (edgeOn(key) && card.border.width > 0) {
-              cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
-                card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
-            }
-          });
-        };
-        if (card.type === "image") {
-          const cell = document.createElement("div");
-          cell.style.boxSizing = "border-box";
-          cell.style.minWidth = "0";
-          addCellBorders(cell, 0, 0);
-          const image = document.createElement("img");
-          image.src = card.contentImageDataUrl;
-          image.alt = "";
-          image.style.display = "block";
-          image.style.width = "100%";
-          image.style.maxWidth = "100%";
-          image.style.height = card.layout.heightMode === "fixed" ? "100%" : "auto";
-          image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
-          image.style.opacity = String(card.imageOpacity / 100);
-          cell.append(image);
-          grid.append(cell);
-        } else {
-          const cellCount = rows * columns;
-          const cellData = Array.isArray(card.cells) && card.cells.length ? card.cells : [{ text: card.text || "" }];
-          for (let cellIndex = 0; cellIndex < cellCount; cellIndex += 1) {
-            const row = Math.floor(cellIndex / columns);
-            const column = cellIndex % columns;
-            const cell = document.createElement("div");
-            cell.style.position = "relative";
-            cell.style.display = "flex";
-            cell.style.flexDirection = "column";
-            cell.style.boxSizing = "border-box";
-            cell.style.minWidth = "0";
-            cell.style.minHeight = "18px";
-            addCellBorders(cell, row, column);
-            if (cellIndex === 0 && card.numbering.active) {
-              const marker = document.createElement("span");
-              const markers = { disc: "●", square: "■", circle: "○", "empty-square": "□" };
-              marker.textContent = markers[card.numbering.type] || (card.numbering.type === "letters" ? String.fromCharCode(65 + ((card.numbering.value - 1) % 26)) + "." : String(card.numbering.value) + ".");
-              marker.style.display = "inline-block";
-              marker.style.marginInlineEnd = "5px";
-              cell.append(marker);
-            }
-            const content = document.createElement("div");
-            content.style.boxSizing = "border-box";
-            content.style.minWidth = "0";
-            content.style.minHeight = "18px";
-            content.style.padding = "2px";
-            content.style.textAlign = card.alignment.horizontal;
-            content.textContent = cellData[cellIndex]?.text || "";
-            cell.append(content);
-            grid.append(cell);
+    /* يرسم عناصر الصورة والنص والخط وفق الأبعاد والمواضع المحفوظة. */
+    function renderElements(section, sectionData) {
+      const elements = sectionData.elements || [];
+      let bottomMm = 0;
+      elements.forEach((element, index) => {
+        const node = document.createElement("div");
+        node.className = "preview-section-element preview-section-element-" + element.type;
+        node.style.position = "absolute";
+        node.style.boxSizing = "border-box";
+        node.style.left = Math.max(0, Math.min(element.x, usableWidthMm - 1)) + "mm";
+        node.style.top = Math.max(0, element.y) + "mm";
+        node.style.width = Math.min(element.width, usableWidthMm - Math.max(0, element.x)) + "mm";
+        node.style.zIndex = String(index + 1);
+        let heightMm = element.height;
+        if (element.type === "image") {
+          node.style.height = element.height + "mm";
+          if (element.imageDataUrl) {
+            const image = document.createElement("img");
+            image.src = element.imageDataUrl;
+            image.alt = "";
+            image.style.display = "block";
+            image.style.width = "100%";
+            image.style.height = "100%";
+            image.style.objectFit = "fill";
+            node.append(image);
           }
+        } else if (element.type === "text") {
+          node.style.height = element.height + "mm";
+          const text = document.createElement("div");
+          text.className = "preview-section-element-text";
+          text.textContent = element.text;
+          text.style.width = "100%";
+          text.style.height = "100%";
+          node.append(text);
+        } else {
+          heightMm = Math.max(0.25, element.thickness) * 25.4 / 96;
+          node.style.height = heightMm + "mm";
+          const line = document.createElement("div");
+          line.className = "preview-section-element-line";
+          line.style.borderTopWidth = element.thickness + "px";
+          node.append(line);
         }
-        element.append(grid);
-        section.append(element);
+        bottomMm = Math.max(bottomMm, element.y + heightMm);
+        section.append(node);
       });
-      const bottomMm = [...section.children].reduce((bottom, item) => {
-        const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
-        return Math.max(bottom, (item.offsetTop + item.offsetHeight) * 25.4 / 96 + marginBottom);
-      }, 0);
       const minHeight = Number.parseFloat(section.style.minHeight) || 0;
       section.style.height = Math.max(minHeight, bottomMm) + "mm";
       return Math.max(minHeight, bottomMm);
     }
 
-    /* يقيس البطاقة منفردة حتى يمكن نقل السؤال كوحدة دون قصه بين صفحتين. */
-    function measureCard(card) {
-      const host = document.createElement("section");
-      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;visibility:hidden;";
-      const measuredCard = { ...card, position: card.position ? { ...card.position, y: 0 } : null };
-      host.style.position = "fixed";
-      document.body.append(host);
-      const height = renderCards(host, { cards: [measuredCard] });
-      host.remove();
-      return Math.max(1, height);
+    /* يقيس ارتفاع عنصر واحد ليبقى السؤال وحدة غير قابلة للتقسيم بين الصفحات. */
+    function measureElement(element) {
+      if (element.type === "line") return Math.max(0.25, element.thickness) * 25.4 / 96;
+      return Math.max(1, element.height);
     }
 
-    /* يجمع البطاقات المتداخلة رأسياً في وحدة واحدة ويحافظ على مواضعها النسبية. */
+    /* يجمع العناصر المتداخلة رأسياً كوحدة واحدة مع حفظ مواضعها النسبية. */
     function createQuestionBlocks() {
-      const cards = sections.questions.cards || [];
-      if (!cards.length) return [{ cards: [], height: 30, minHeight: 30, index: 0 }];
-      const entries = cards.map((card, index) => ({
-        card, index,
-        top: card.position ? card.position.y : null,
-        height: measureCard(card)
+      const elements = sections.questions.elements || [];
+      if (!elements.length) return [{ elements: [], height: 30, minHeight: 30, index: 0 }];
+      const entries = elements.map((element, index) => ({
+        element, index, top: element.y, height: measureElement(element)
       }));
-      const positioned = entries.filter((entry) => entry.top !== null).sort((a, b) => a.top - b.top || a.index - b.index);
+      const ordered = [...entries].sort((a, b) => a.top - b.top || a.index - b.index);
       const groups = [];
-      positioned.forEach((entry) => {
+      ordered.forEach((entry) => {
         const last = groups[groups.length - 1];
         const bottom = entry.top + entry.height;
         if (last && entry.top < last.bottom) {
@@ -1516,23 +1432,21 @@ export function startApplication(teacherRepository, updateService) {
           groups.push({ top: entry.top, bottom, entries: [entry], index: entry.index });
         }
       });
-      const blocks = groups.map((group) => {
-        const groupedCards = group.entries.map(({ card }) => ({
-          ...card,
-          position: { ...card.position, y: Math.max(0, card.position.y - group.top) }
-        }));
-        return { cards: groupedCards, height: Math.max(0, group.bottom - group.top), index: group.index };
-      });
-      entries.filter((entry) => entry.top === null).forEach((entry) => {
-        blocks.push({ cards: [entry.card], height: entry.height, index: entry.index });
-      });
+      const blocks = groups.map((group) => ({
+        elements: group.entries.map(({ element }) => ({ ...element, y: Math.max(0, element.y - group.top) })),
+        height: Math.max(0, group.bottom - group.top),
+        index: group.index
+      }));
       blocks.sort((a, b) => a.index - b.index);
-      if (blocks.length) { blocks[0].height = Math.max(30, blocks[0].height); blocks[0].minHeight = 30; }
+      if (blocks.length) {
+        blocks[0].height = Math.max(30, blocks[0].height);
+        blocks[0].minHeight = 30;
+      }
       return blocks;
     }
 
     /* ينشئ قسماً بقياسه الحقيقي مع مساحة الهامش المحددة في المحرر. */
-    function makeSection(name, cardsData, minHeight = 10, edgeMargin = 0, alignBottom = false) {
+    function makeSection(name, sectionData, minHeight = 10, edgeMargin = 0, alignBottom = false) {
       const section = document.createElement("section");
       section.className = "template-preview-section template-preview-section-" + name;
       section.setAttribute("aria-label", name);
@@ -1543,11 +1457,7 @@ export function startApplication(teacherRepository, updateService) {
       section.style.marginInline = "auto";
       section.style.minHeight = minHeight + "mm";
       section.style.overflow = "visible";
-      section.style.display = "flex";
-      section.style.alignItems = "flex-start";
-      section.style.alignContent = "flex-start";
-      section.style.flexWrap = "wrap";
-      if (edgeMargin) section.style[ name === "start" || name === "continuation-second" ? "marginTop" : "marginBottom" ] = edgeMargin + "mm";
+      if (edgeMargin) section.style[name === "start" || name === "continuation-second" ? "marginTop" : "marginBottom"] = edgeMargin + "mm";
       if (alignBottom) {
         section.style.display = "flex";
         section.style.flexDirection = "column";
@@ -1556,7 +1466,7 @@ export function startApplication(teacherRepository, updateService) {
       return section;
     }
 
-    /* يبني ورقة كاملة ويثبت الترويسات في الحواف المطلوبة. */
+    /* يبني ورقة كاملة ويثبت الترويسات في مواضعها أعلى وأسفل الورقة. */
     function createPage(pageNumber, pageCount, questionBlocks) {
       const stage = document.createElement("div");
       stage.className = "template-preview-page-stage";
@@ -1579,11 +1489,11 @@ export function startApplication(teacherRepository, updateService) {
       if (pageNumber === 1) {
         const startSection = makeSection("start", sections.start, 10, margins.top);
         sheet.append(startSection);
-        renderCards(startSection, sections.start);
+        renderElements(startSection, sections.start);
       } else {
         const continuationTop = makeSection("continuation-second", sections.continuationSecond, 10, margins.top);
         sheet.append(continuationTop);
-        renderCards(continuationTop, sections.continuationSecond);
+        renderElements(continuationTop, sections.continuationSecond);
       }
       questionBlocks.forEach((block) => {
         const questionSection = document.createElement("section");
@@ -1595,13 +1505,9 @@ export function startApplication(teacherRepository, updateService) {
         questionSection.style.width = usableWidthMm + "mm";
         questionSection.style.marginInline = "auto";
         questionSection.style.minHeight = (block.minHeight || 0) + "mm";
-        questionSection.style.display = "flex";
-        questionSection.style.alignItems = "flex-start";
-        questionSection.style.alignContent = "flex-start";
-        questionSection.style.flexWrap = "wrap";
         questionSection.style.overflow = "visible";
         sheet.append(questionSection);
-        renderCards(questionSection, { cards: block.cards });
+        renderElements(questionSection, { elements: block.elements });
       });
       const bottomSpacer = document.createElement("div");
       bottomSpacer.style.flex = "1 1 auto";
@@ -1610,29 +1516,27 @@ export function startApplication(teacherRepository, updateService) {
       if (pageNumber === pageCount) {
         const endSection = makeSection("end", sections.end, 10, margins.bottom, true);
         sheet.append(endSection);
-        renderCards(endSection, sections.end);
+        renderElements(endSection, sections.end);
       } else {
         const continuationBottom = makeSection("continuation-first", sections.continuationFirst, 10, margins.bottom, true);
         sheet.append(continuationBottom);
-        renderCards(continuationBottom, sections.continuationFirst);
+        renderElements(continuationBottom, sections.continuationFirst);
       }
     }
 
-    /* يوزع وحدات الأسئلة دون تقسيمها، ويكرر ترويسة التكملة في كل حد بين صفحتين. */
+    /* يوزع وحدات الأسئلة كاملة دون تقسيمها بين صفحتين. */
     function paginateQuestions(blocks) {
-      const startHeight = measureCardSection(sections.start, 10);
-      const endHeight = measureCardSection(sections.end, 10);
-      const continuationBottomHeight = measureCardSection(sections.continuationFirst, 10);
-      const continuationTopHeight = measureCardSection(sections.continuationSecond, 10);
+      const startHeight = measureElementSection(sections.start, 10);
+      const endHeight = measureElementSection(sections.end, 10);
+      const continuationBottomHeight = measureElementSection(sections.continuationFirst, 10);
+      const continuationTopHeight = measureElementSection(sections.continuationSecond, 10);
       const pageBodyHeight = paper.height - margins.top - margins.bottom;
       const totalQuestionsHeight = blocks.reduce((sum, block) => sum + block.height, 0);
       const singlePageCapacity = pageBodyHeight - startHeight - endHeight;
       const firstPageCapacity = pageBodyHeight - startHeight - continuationBottomHeight;
       const middlePageCapacity = pageBodyHeight - continuationTopHeight - continuationBottomHeight;
       const lastPageCapacity = pageBodyHeight - continuationTopHeight - endHeight;
-      if (blocks.some((block) => block.height > Math.max(firstPageCapacity, middlePageCapacity, lastPageCapacity))) {
-        return null;
-      }
+      if (blocks.some((block) => block.height > Math.max(firstPageCapacity, middlePageCapacity, lastPageCapacity))) return null;
       if (totalQuestionsHeight <= singlePageCapacity) return [blocks];
       const result = [];
       let cursor = 0;
@@ -1660,23 +1564,20 @@ export function startApplication(teacherRepository, updateService) {
       return result;
     }
 
-    /* يقيس ارتفاع الترويسة بعد تطبيق عرض الورقة نفسه المستخدم في المعاينة. */
-    function measureCardSection(cardsData, minHeight) {
+    /* يقيس ارتفاع عناصر القسم بعد تطبيق عرض الورقة نفسه المستخدم في المعاينة. */
+    function measureElementSection(sectionData, minHeight) {
       const host = document.createElement("section");
-      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;visibility:hidden;min-height:" + minHeight + "mm;";
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;visibility:hidden;min-height:" + minHeight + "mm;";
       document.body.append(host);
-      const height = renderCards(host, cardsData);
+      const height = renderElements(host, sectionData);
       host.remove();
       return height;
     }
 
     const blocks = createQuestionBlocks();
     const pageGroups = paginateQuestions(blocks);
-    if (!pageGroups) {
-      showToast("ارتفاع أحد الأسئلة يتجاوز المساحة المتاحة في الورقة.", "error");
-    } else {
-      pageGroups.forEach((group, index) => createPage(index + 1, pageGroups.length, group));
-    }
+    if (!pageGroups) showToast("ارتفاع أحد الأسئلة يتجاوز المساحة المتاحة في الورقة.", "error");
+    else pageGroups.forEach((group, index) => createPage(index + 1, pageGroups.length, group));
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
