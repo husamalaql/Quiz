@@ -314,3 +314,43 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
   .card-panel-select { max-width: 94px; }
   .card-color-dialog { min-width: 0; }
 }
+
+
+/* ينسق قائمة إجراءات القالب العائمة بجوار البطاقة المحددة. */
+.template-actions-menu {
+  position: fixed;
+  z-index: 3000;
+  min-width: 142px;
+  padding: 5px;
+  background: #fff;
+  border: 1px solid #d7dee9;
+  border-radius: 11px;
+  box-shadow: 0 8px 28px rgb(12 28 50 / 22%);
+  direction: rtl;
+}
+.template-actions-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 13px;
+  color: #26344d;
+  background: #fff;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: right;
+  cursor: pointer;
+}
+.template-actions-item:hover,
+.template-actions-item:focus-visible {
+  background: #f1f5fa;
+  outline: 0;
+}
+.template-actions-item:active { background: #e8eef6; }
+.template-actions-item.is-danger { color: #b42336; }
+.template-actions-item.is-danger:hover,
+.template-actions-item.is-danger:focus-visible { background: #fff0f1; }
