@@ -60,6 +60,8 @@ function normalizeStartHeader(source) {
       opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
       style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
     },
+    cornerDirection: ["all", "top", "bottom", "right", "left"].includes(card.cornerDirection) ? card.cornerDirection : "all",
+    cornerRadiusValue: Math.max(0, Math.min(100, Number(card.cornerRadiusValue ?? card.cornerRadii?.topLeft) || 0)),
     cornerRadii: Object.fromEntries(["topLeft", "topRight", "bottomRight", "bottomLeft"].map((corner) => [
       corner, Math.max(0, Math.min(100, Number.isFinite(Number(card.cornerRadii?.[corner]))
         ? Number(card.cornerRadii[corner])
@@ -1184,10 +1186,8 @@ export function startApplication(teacherRepository, updateService) {
           field("border.width", "سماكة الحدود", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
           field("border.style", "نوع الحدود", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
           field("border.opacity", "شفافية الحدود", "number", card.border.opacity, { min: 0, max: 100 }) +
-          field("cornerRadii.topLeft", "الزاوية العلوية اليسرى", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }) +
-          field("cornerRadii.topRight", "الزاوية العلوية اليمنى", "number", card.cornerRadii.topRight, { min: 0, max: 100 }) +
-          field("cornerRadii.bottomRight", "الزاوية السفلية اليمنى", "number", card.cornerRadii.bottomRight, { min: 0, max: 100 }) +
-          field("cornerRadii.bottomLeft", "الزاوية السفلية اليسرى", "number", card.cornerRadii.bottomLeft, { min: 0, max: 100 }) +
+          field("cornerDirection", "اتجاه تدوير الزوايا", "select", card.cornerDirection, { items: [["all","كل الزوايا"],["top","العلوية"],["bottom","السفلية"],["right","اليمنى"],["left","اليسرى"]] }) +
+          field("cornerRadiusValue", "قيمة التدوير (0 للزاوية الحادة)", "number", card.cornerRadiusValue, { min: 0, max: 100 }) +
           '<span class="card-panel-note">انقر مباشرة على أي ضلع في البطاقة لإضافة الحد أو إزالته.</span>';
         const panels = {
           border: borderSettings,
@@ -1209,7 +1209,8 @@ export function startApplication(teacherRepository, updateService) {
             field("backgroundOpacity", "شفافية المربع", "number", card.backgroundOpacity, { min: 0, max: 100 }) +
             field("grid.rows", "عدد الصفوف", "number", card.grid.rows, { min: 1, max: 12 }) +
             field("grid.columns", "عدد الأعمدة", "number", card.grid.columns, { min: 1, max: 12 }) +
-            field("cornerRadii.topLeft", "تدوير الزوايا", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }),
+            field("cornerDirection", "اتجاه تدوير الزوايا", "select", card.cornerDirection, { items: [["all","كل الزوايا"],["top","العلوية"],["bottom","السفلية"],["right","اليمنى"],["left","اليسرى"]] }) +
+            field("cornerRadiusValue", "قيمة التدوير", "number", card.cornerRadiusValue, { min: 0, max: 100 }),
           numbering: '<span class="card-numbering-current">' + (card.numbering.active ? "الترقيم الحالي: " + card.numbering.type + " - " + card.numbering.value : "لا يوجد ترقيم نشط") + '</span>' +
             '<div class="card-numbering-actions">' +
             ['continue','end','start'].map((action) => '<button type="button" class="card-tool-icon" data-numbering-action="' + action + '" title="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '" aria-label="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ({continue:icons.continueNumber,end:icons.endNumber,start:icons.startNumber})[action] + '</svg></button>').join('') +
@@ -1334,6 +1335,10 @@ export function startApplication(teacherRepository, updateService) {
         if (input.type === "number" && !Number.isFinite(value)) return;
         if (input.dataset.cardField === "numbering.active") value = value === "1";
         if (parts[0] === "cornerRadii") value = Math.max(0, Math.min(100, value));
+        if (input.dataset.cardField === "cornerRadiusValue") {
+          const sides = { all: ["topLeft","topRight","bottomRight","bottomLeft"], top: ["topLeft","topRight"], bottom: ["bottomLeft","bottomRight"], right: ["topRight","bottomRight"], left: ["topLeft","bottomLeft"] };
+          (sides[card.cornerDirection] || sides.all).forEach((corner) => { card.cornerRadii[corner] = Math.max(0, Math.min(100, value)); });
+        }
         if (parts[0] === "grid") value = Math.max(1, Math.min(12, Math.round(value)));
         if (parts[0] === "layout") value = Math.max(1, Math.min(300, value));
         target[key] = value;
