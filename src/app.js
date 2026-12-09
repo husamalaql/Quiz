@@ -1566,12 +1566,24 @@ export function startApplication(teacherRepository, updateService) {
           return;
         }
         if (action === "add") {
-          const id = "card-" + Date.now() + "-" + Math.random().toString(36).slice(2,7);
+          const id = "card-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
           const offset = Math.min(headerData.cards.length * 3, 30);
-          headerData.cards.push(normalizeStartHeader({cards:[{id, position:{x:offset,y:offset}}]}).cards[0]);
+          headerData.cards.push(normalizeStartHeader({ cards: [{ id, type: "shape", position: { x: offset, y: offset } }] }).cards[0]);
           selectedCardId = id;
-          activeTool = "";
-          renderCards(); renderToolPanel();
+          activeTool = "shape-options";
+          renderCards();
+          renderToolPanel();
+          return;
+        }
+        if (action === "insert-image") {
+          const id = "image-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+          const offset = Math.min(headerData.cards.length * 3, 30);
+          headerData.cards.push(normalizeStartHeader({ cards: [{ id, type: "image", position: { x: offset, y: offset } }] }).cards[0]);
+          selectedCardId = id;
+          activeTool = "image-options";
+          renderCards();
+          renderToolPanel();
+          backgroundInput.click();
           return;
         }
         if (action === "remove") {
@@ -1579,7 +1591,22 @@ export function startApplication(teacherRepository, updateService) {
           headerData.cards = headerData.cards.filter((card) => card.id !== selectedCardId);
           selectedCardId = headerData.cards[0]?.id || null;
           activeTool = "";
-          renderCards(); renderToolPanel();
+          renderCards();
+          renderToolPanel();
+          return;
+        }
+        if (action === "split-horizontal" || action === "split-vertical") {
+          const card = selectedCard();
+          if (!card || card.type === "image") return;
+          const key = action === "split-horizontal" ? "rows" : "columns";
+          if (card.grid[key] >= 12) {
+            showToast("تم الوصول إلى الحد الأقصى لتقسيم الخلايا.", "warning");
+            return;
+          }
+          card.grid[key] += 1;
+          renderCards();
+          activeTool = "shape-options";
+          renderToolPanel();
           return;
         }
         if (action === "forward" || action === "backward") {
@@ -1593,9 +1620,22 @@ export function startApplication(teacherRepository, updateService) {
           }
           return;
         }
-        if (action === "choose-background-image" || action === "image") { backgroundInput.click(); return; }
-        if (["border","background","text","bold","align","layout","padding","margin"].includes(action)) {
+        if (["border", "background", "text", "image-options", "shape-options", "numbering", "align"].includes(action)) {
+          const card = selectedCard();
+          if (!card) {
+            showToast("حدد عنصراً أولاً.", "warning");
+            return;
+          }
+          if (action === "image-options" && card.type !== "image") {
+            showToast("حدد صورة لتحرير خصائصها.", "warning");
+            return;
+          }
+          if (action === "shape-options" && card.type === "image") {
+            showToast("حدد مربعاً لتحرير خصائصه.", "warning");
+            return;
+          }
           activeTool = activeTool === action ? "" : action;
+          renderCards();
           renderToolPanel();
         }
       }));
