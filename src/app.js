@@ -639,7 +639,7 @@ export function startApplication(teacherRepository, updateService) {
     const fileName = "quiz-template-" + safeName + ".json";
     const fileContent = JSON.stringify({
       format: "quiz-template",
-      schemaVersion: 1,
+      schemaVersion: 2,
       template: {
         name: template.name,
         paperSize: template.paperSize,
@@ -811,7 +811,7 @@ export function startApplication(teacherRepository, updateService) {
           <button class="settings-action-button" data-template-section="start">تحرير ترويسة البداية</button>
           <button class="settings-action-button" data-template-section="question">تحرير مربع السؤال</button>
           <button class="settings-action-button" data-template-section="continuation">تحرير ترويسة التكملة</button>
-          <button class="settings-action-button" data-template-section="grades">تحرير ترويسة الدرجات</button>
+          <button class="settings-action-button" data-template-section="grades">تحرير ترويسة النهاية (الدرجات)</button>
         </div>
       </main>`;
     attachPageBackListener(renderTemplateLibrary);
