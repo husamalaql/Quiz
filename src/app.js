@@ -969,9 +969,8 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        <nav class="element-editor-toolbar" aria-label="شريط الإضافات والأدوات">
-          <section class="element-toolbar-group element-insert-group" aria-label="الإضافات">
-            <span class="element-toolbar-title">الإضافات</span>
+        <nav class="element-editor-toolbar" aria-label="شريط التحرير">
+          <section class="element-toolbar-group element-insert-group" aria-label="إضافة عناصر">
             <div class="element-insert-toolbar">
               <button type="button" class="element-tool-button" data-element-action="image" aria-label="إضافة صورة" title="إضافة صورة"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></button>
               <button type="button" class="element-tool-button" data-element-action="text" aria-label="مربع نص" title="مربع نص"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8"/></svg></button>
@@ -979,8 +978,7 @@ export function startApplication(teacherRepository, updateService) {
               <button type="button" class="element-tool-button" data-element-action="line" aria-label="خط أو تسطير" title="خط أو تسطير"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
             </div>
           </section>
-          <section class="element-toolbar-group element-tools-group" aria-label="الأدوات">
-            <span class="element-toolbar-title">الأدوات</span>
+          <section class="element-toolbar-group element-tools-group" aria-label="أدوات العنصر">
             <div class="element-selection-toolbar" id="element-selection-toolbar">
               <button type="button" class="element-tool-button element-delete-button" data-element-action="delete" aria-label="حذف المكون" title="حذف المكون" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6M14 10v6"/></svg></button>
               <button type="button" class="element-tool-button" data-element-action="dimensions" aria-label="أبعاد المكون" title="أبعاد المكون" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M12 4v16"/></svg></button>
