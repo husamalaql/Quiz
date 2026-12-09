@@ -13,7 +13,15 @@ const PASSWORD_TYPES = ["text", "numeric-4", "numeric-6"];
 /* يوحد عناصر القسم الجديدة مع تحويل بيانات البطاقات القديمة إلى عناصر بسيطة. */
 function normalizeStartHeader(source) {
   const value = source && typeof source === "object" ? source : {};
-  const legacyElements = Array.isArray(value.cards) ? value.cards.map((card, index) => {
+  const legacyCards = Array.isArray(value.cards) ? value.cards : (value.columns || []).flatMap((column) =>
+    (column.rows || []).map((cell, index) => ({
+      id: "legacy-cell-" + index,
+      type: cell.type === "image" ? "image" : "shape",
+      text: String(cell.text || ""),
+      contentImageDataUrl: String(cell.imageDataUrl || "")
+    }))
+  );
+  const legacyElements = legacyCards.map((card, index) => {
     const isImage = card.type === "image" || Boolean(card.contentImageDataUrl);
     const text = Array.isArray(card.cells)
       ? card.cells.map((cell) => String(cell?.text || "")).filter(Boolean).join("\n")
@@ -29,7 +37,7 @@ function normalizeStartHeader(source) {
       height: Math.max(5, Math.min(420, Number(card.layout?.height) || (isImage ? 25 : 10))),
       thickness: 1
     };
-  }) : [];
+  });
   const sourceElements = Array.isArray(value.elements) ? value.elements : legacyElements;
   const elements = sourceElements.map((element, index) => {
     const type = ["image", "text", "line"].includes(element?.type) ? element.type : "text";
