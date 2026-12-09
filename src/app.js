@@ -1520,6 +1520,7 @@ export function startApplication(teacherRepository, updateService) {
 
   /* تعرض ورقة فارغة بالمقاس والهوامش المسجلة للقالب المحدد. */
   /* يعرض ورقة القالب مع بطاقات الترويسة ضمن مساحة الطباعة المحددة. */
+  /* يعرض صفحات القالب مجمعة من أقسام البداية والأسئلة والتكملة والنهاية. */
   function renderTemplatePreview(template, onBack) {
     const paperSizes = {
       A3: { width: 297, height: 420, maxWidth: 1123 },
@@ -1527,12 +1528,16 @@ export function startApplication(teacherRepository, updateService) {
       A5: { width: 148, height: 210, maxWidth: 560 }
     };
     const paper = paperSizes[template.paperSize] || paperSizes.A4;
-    const margins = template.margins || {};
-    const topPadding = (Number(margins.top ?? 10) / paper.width) * 100;
-    const rightPadding = (Number(margins.right ?? 10) / paper.width) * 100;
-    const bottomPadding = (Number(margins.bottom ?? 10) / paper.width) * 100;
-    const leftPadding = (Number(margins.left ?? 10) / paper.width) * 100;
-    const header = normalizeStartHeader(template.startHeader);
+    const margins = Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [
+      side, Math.max(0, Number.isFinite(Number(template.margins?.[side])) ? Number(template.margins[side]) : 10)
+    ]));
+    const sections = {
+      start: normalizeStartHeader(template.startHeader),
+      questions: normalizeStartHeader(template.questions),
+      end: normalizeStartHeader(template.endHeader || template.grades),
+      continuationFirst: normalizeStartHeader(template.continuation?.firstPage),
+      continuationSecond: normalizeStartHeader(template.continuation?.secondPage)
+    };
     app.className = "template-preview-page";
     app.innerHTML = `
       <header class="settings-toolbar">
@@ -1543,92 +1548,131 @@ export function startApplication(teacherRepository, updateService) {
       </header>
       <main class="template-preview-content">
         <div class="template-preview-sheet-frame" id="template-preview-sheet-frame">
-          <div class="template-preview-sheet" id="template-preview-sheet" aria-label="ورقة اختبار">
-            <div class="template-preview-content-area" id="template-preview-content-area"></div>
-          </div>
+          <div class="template-preview-pages" id="template-preview-pages"></div>
         </div>
       </main>`;
     const frame = document.getElementById("template-preview-sheet-frame");
-    const sheet = document.getElementById("template-preview-sheet");
-    const content = document.getElementById("template-preview-content-area");
-    frame.style.maxWidth = `${paper.maxWidth}px`;
-    sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
-    sheet.style.overflow = "hidden";
-    sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
-    content.style.position = "relative";
-    content.style.minHeight = "0";
-    content.style.display = "block";
-    content.style.boxSizing = "border-box";
-    content.style.overflow = "hidden";
-    const usableWidthMm = Math.max(1, paper.width - Number(margins.left ?? 10) - Number(margins.right ?? 10));
-    const physicalContentWidthPx = usableWidthMm * 96 / 25.4;
-    const previewScale = Math.max(0.01, content.clientWidth / physicalContentWidthPx);
-    const headerCanvas = document.createElement("div");
-    headerCanvas.className = "preview-header-canvas";
-    headerCanvas.style.position = "relative";
-    headerCanvas.style.display = "flex";
-    headerCanvas.style.flex = "0 0 auto";
-    headerCanvas.style.flexWrap = "wrap";
-    headerCanvas.style.alignContent = "flex-start";
-    headerCanvas.style.alignItems = "flex-start";
-    headerCanvas.style.gap = "0";
-    headerCanvas.style.width = physicalContentWidthPx + "px";
-    headerCanvas.style.maxWidth = physicalContentWidthPx + "px";
-    headerCanvas.style.minHeight = "0";
-    headerCanvas.style.transform = "scale(" + previewScale + ")";
-    headerCanvas.style.transformOrigin = "top left";
-    content.append(headerCanvas);
-    header.cards.forEach((card, index) => {
-      const element = document.createElement("div");
-      element.className = "preview-header-card";
-      element.textContent = card.text;
-      element.style.boxSizing = "border-box";
-      element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
-      if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
-      element.style.zIndex = String(index + 1);
-      const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
-      if (card.position) {
-        element.style.position = "absolute";
-        element.style.left = cardLeftMm + "mm";
-        element.style.top = Math.max(0, Math.min(card.position.y, paper.height - Number(margins.top ?? 10) - Number(margins.bottom ?? 10))) + "mm";
+    const pages = document.getElementById("template-preview-pages");
+    frame.style.maxWidth = paper.maxWidth + "px";
+    const physicalWidthPx = paper.width * 96 / 25.4;
+    const physicalHeightPx = paper.height * 96 / 25.4;
+    const usableWidthMm = Math.max(1, paper.width - margins.left - margins.right);
+    const usableHeightMm = Math.max(1, paper.height - margins.top - margins.bottom);
+    const pageScale = Math.min(1, Math.max(0.1, (frame.clientWidth || paper.maxWidth) / physicalWidthPx));
+
+    /* يرسم البطاقات بنفس قياسات وألوان محرر القسم. */
+    function renderCards(section, cardsData) {
+      const cards = cardsData.cards || [];
+      cards.forEach((card, index) => {
+        const element = document.createElement("div");
+        element.className = "preview-header-card";
+        element.textContent = card.text;
+        element.style.position = card.position ? "absolute" : "relative";
+        element.style.boxSizing = "border-box";
+        element.style.flex = card.position ? "0 0 auto" : "0 0 auto";
+        element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
+        if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
+        element.style.zIndex = String(index + 1);
+        const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
+        if (card.position) {
+          element.style.left = cardLeftMm + "mm";
+          element.style.top = Math.max(0, Math.min(card.position.y, 300)) + "mm";
+        }
+        element.style.backgroundSize = "cover";
+        element.style.backgroundPosition = "center";
+        element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+        element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
+        element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((value)=>value+"mm").join(" ");
+        element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((value)=>value+"mm").join(" ");
+        const maxCardWidthMm = Math.max(1, usableWidthMm - cardLeftMm - card.margin.left - card.margin.right);
+        element.style.maxWidth = maxCardWidthMm + "mm";
+        element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
+        element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
+        element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
+        element.style.color = colorWithOpacity(card.typography.color, card.typography.colorOpacity);
+        element.style.fontSize = card.typography.fontSize + "px";
+        element.style.fontWeight = card.typography.fontWeight;
+        element.style.direction = card.typography.direction;
+        element.style.textAlign = card.typography.textAlign;
+        element.style.wordSpacing = card.typography.wordSpacing;
+        element.style.whiteSpace = "pre-wrap";
+        element.style.overflowWrap = "anywhere";
+        if (card.contentImageDataUrl) {
+          const image = document.createElement("img");
+          image.src = card.contentImageDataUrl;
+          image.alt = "";
+          image.style.maxWidth = "100%";
+          image.style.height = "auto";
+          element.append(image);
+        }
+        if (card.text) element.append(document.createTextNode(card.text));
+        section.append(element);
+      });
+      const bottomMm = [...section.children].reduce((bottom, item) => {
+        const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
+        return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
+      }, 0);
+      section.style.height = Math.max(30, bottomMm) + "mm";
+    }
+
+    /* ينشئ صفحة فعلية ثم يضع كل قسم في موضعه مع هوامش الورقة. */
+    function createPage(pageNumber) {
+      const stage = document.createElement("div");
+      stage.className = "template-preview-page-stage";
+      stage.style.width = physicalWidthPx * pageScale + "px";
+      stage.style.height = physicalHeightPx * pageScale + "px";
+      stage.style.marginInline = "auto";
+
+      const sheet = document.createElement("div");
+      sheet.className = "template-preview-sheet";
+      sheet.style.width = physicalWidthPx + "px";
+      sheet.style.height = physicalHeightPx + "px";
+      sheet.style.transform = "scale(" + pageScale + ")";
+      sheet.style.transformOrigin = "top left";
+      sheet.style.padding = margins.top + "mm " + margins.right + "mm " + margins.bottom + "mm " + margins.left + "mm";
+      sheet.style.display = "flex";
+      sheet.style.flexDirection = "column";
+      sheet.style.boxSizing = "border-box";
+      sheet.style.overflow = "hidden";
+
+      const makeSection = (name, minHeight = 30) => {
+        const section = document.createElement("section");
+        section.className = "template-preview-section template-preview-section-" + name;
+        section.setAttribute("aria-label", name);
+        section.style.position = "relative";
+        section.style.boxSizing = "border-box";
+        section.style.flex = "0 0 auto";
+        section.style.width = usableWidthMm + "mm";
+        section.style.minHeight = minHeight + "mm";
+        section.style.overflow = "visible";
+        return section;
+      };
+
+      if (pageNumber === 1) {
+        const startSection = makeSection("start");
+        renderCards(startSection, sections.start);
+        const questionSection = makeSection("questions");
+        questionSection.style.flex = "1 1 auto";
+        renderCards(questionSection, sections.questions);
+        const continuationSection = makeSection("continuation-first");
+        renderCards(continuationSection, sections.continuationFirst);
+        sheet.append(startSection, questionSection, continuationSection);
+      } else {
+        const continuationSection = makeSection("continuation-second");
+        renderCards(continuationSection, sections.continuationSecond);
+        const questionSection = makeSection("questions");
+        questionSection.style.flex = "1 1 auto";
+        renderCards(questionSection, sections.questions);
+        const endSection = makeSection("end");
+        renderCards(endSection, sections.end);
+        sheet.append(continuationSection, questionSection, endSection);
       }
-      element.style.backgroundSize = "cover";
-      element.style.backgroundPosition = "center";
-      element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
-      element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
-      element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
-      element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
-      const maxCardWidthMm = Math.max(1, usableWidthMm - cardLeftMm - card.margin.left - card.margin.right);
-      element.style.maxWidth = maxCardWidthMm + "mm";
-      element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
-      element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
-      element.style.height = card.layout.heightMode === "fixed" ? card.layout.height + "mm" : "auto";
-      element.style.color = colorWithOpacity(card.typography.color, card.typography.colorOpacity);
-      element.style.fontSize = card.typography.fontSize + "px";
-      element.style.fontWeight = card.typography.fontWeight;
-      element.style.direction = card.typography.direction;
-      element.style.textAlign = card.typography.textAlign;
-      element.style.wordSpacing = card.typography.wordSpacing;
-      element.style.whiteSpace = "pre-wrap";
-      element.style.overflowWrap = "anywhere";
-      if (card.contentImageDataUrl) {
-        const image = document.createElement("img");
-        image.src = card.contentImageDataUrl;
-        image.alt = "";
-        image.style.maxWidth = "100%";
-        image.style.height = "auto";
-        element.append(image);
-      }
-      if (card.text) element.append(document.createTextNode(card.text));
-      headerCanvas.append(element);
-    });
-    const previewBottomMm = [...headerCanvas.querySelectorAll(".preview-header-card")].reduce((bottom, item) => {
-      const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
-      return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
-    }, 0);
-    const headerCanvasHeightPx = previewBottomMm * 96 / 25.4;
-    headerCanvas.style.height = headerCanvasHeightPx + "px";
-    content.style.height = headerCanvasHeightPx * previewScale + "px";
+      stage.append(sheet);
+      pages.append(stage);
+    }
+
+    createPage(1);
+    createPage(2);
     attachPageBackListener(onBack);
     document.getElementById("template-preview-back").addEventListener("click", onBack);
   }
