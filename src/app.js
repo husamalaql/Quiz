@@ -35,7 +35,7 @@ function normalizeStartHeader(source) {
       y: Math.max(0, Number(card.position?.y) || index * 10),
       width: Math.max(5, Math.min(297, Number(card.layout?.width) || (isImage ? 40 : 60))),
       height: Math.max(5, Math.min(420, Number(card.layout?.height) || (isImage ? 25 : 10))),
-      thickness: 1
+      thickness: 0.25
     };
   });
   const sourceElements = Array.isArray(value.elements) ? value.elements : legacyElements;
@@ -50,7 +50,7 @@ function normalizeStartHeader(source) {
       y: Math.max(0, Math.min(420, Number(element?.y ?? element?.position?.y) || 0)),
       width: Math.max(1, Math.min(297, Number(element?.width ?? element?.layout?.width) || (type === "image" ? 40 : 60))),
       height: Math.max(1, Math.min(420, Number(element?.height ?? element?.layout?.height) || (type === "image" ? 25 : 10))),
-      thickness: Math.max(0.25, Math.min(20, Number(element?.thickness) || 1))
+      thickness: Math.max(0.05, Math.min(10, Number(element?.thickness) || 0.25))
     };
   });
   return { elements };
@@ -1057,7 +1057,7 @@ export function startApplication(teacherRepository, updateService) {
 
       function updateSectionHeight() {
         const bottomMm = sectionData.elements.reduce((bottom, element) => {
-          const heightMm = element.type === "line" ? Math.max(0.25, element.thickness) * 25.4 / 96 : element.height;
+          const heightMm = element.type === "line" ? element.thickness : element.height;
           return Math.max(bottom, element.y + heightMm);
         }, editorBaseHeightMm);
         const contentHeightMm = Math.max(editorBaseHeightMm, bottomMm);
@@ -1109,10 +1109,10 @@ export function startApplication(teacherRepository, updateService) {
             });
             node.append(text);
           } else {
-            node.style.height = Math.max(0.25, element.thickness) * 25.4 / 96 + "mm";
+            node.style.height = element.thickness + "mm";
             const line = document.createElement("div");
             line.className = "section-element-line";
-            line.style.borderTopWidth = element.thickness + "px";
+            line.style.borderTopWidth = element.thickness + "mm";
             node.append(line);
           }
           node.addEventListener("click", (event) => {
@@ -1133,7 +1133,7 @@ export function startApplication(teacherRepository, updateService) {
       function addElement(type) {
         const last = sectionData.elements[sectionData.elements.length - 1];
         const lastBottom = last
-          ? last.y + (last.type === "line" ? Math.max(0.25, last.thickness) * 25.4 / 96 : last.height)
+          ? last.y + (last.type === "line" ? last.thickness : last.height)
           : 0;
         const width = type === "image" || type === "line" ? Math.min(40, usableWidthMm) : Math.min(60, usableWidthMm);
         const element = {
@@ -1145,7 +1145,7 @@ export function startApplication(teacherRepository, updateService) {
           y: sectionData.elements.length ? lastBottom + 2 : 0,
           width,
           height: type === "image" ? 25 : 10,
-          thickness: 1
+          thickness: 0.25
         };
         sectionData.elements.push(element);
         selectedElementId = element.id;
@@ -1185,7 +1185,7 @@ export function startApplication(teacherRepository, updateService) {
           fields[key] = input;
         };
         addField("width", "العرض (ملم)", element.width, 1, usableWidthMm, "0.5");
-        if (element.type === "line") addField("thickness", "السماكة (بكسل)", element.thickness, 0.25, 20, "0.25");
+        if (element.type === "line") addField("thickness", "السماكة (ملم)", element.thickness, 0.05, 10, "0.05");
         else addField("height", "الارتفاع (ملم)", element.height, 1, 420, "0.5");
         await showCustomDialog({
           title: "أبعاد المكون",
@@ -1203,7 +1203,7 @@ export function startApplication(teacherRepository, updateService) {
                   return false;
                 }
                 element.width = Math.min(usableWidthMm - element.x, Math.max(1, values.width));
-                if (element.type === "line") element.thickness = Math.max(0.25, Math.min(20, values.thickness));
+                if (element.type === "line") element.thickness = Math.max(0.05, Math.min(10, values.thickness));
                 else element.height = Math.max(1, Math.min(420, values.height));
                 renderElements();
                 return true;
@@ -1402,11 +1402,11 @@ export function startApplication(teacherRepository, updateService) {
           text.style.height = "100%";
           node.append(text);
         } else {
-          heightMm = Math.max(0.25, element.thickness) * 25.4 / 96;
+          heightMm = element.thickness;
           node.style.height = heightMm + "mm";
           const line = document.createElement("div");
           line.className = "preview-section-element-line";
-          line.style.borderTopWidth = element.thickness + "px";
+          line.style.borderTopWidth = element.thickness + "mm";
           node.append(line);
         }
         bottomMm = Math.max(bottomMm, element.y + heightMm);
@@ -1419,7 +1419,7 @@ export function startApplication(teacherRepository, updateService) {
 
     /* يقيس ارتفاع عنصر واحد ليبقى السؤال وحدة غير قابلة للتقسيم بين الصفحات. */
     function measureElement(element) {
-      if (element.type === "line") return Math.max(0.25, element.thickness) * 25.4 / 96;
+      if (element.type === "line") return element.thickness;
       return Math.max(1, element.height);
     }
 
