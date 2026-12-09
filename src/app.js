@@ -1,5 +1,6 @@
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { showToast } from "./components/toast/toast.js";
 import { showCustomDialog } from "./components/dialog/custom-dialog.js";
 import packageInfo from "../package.json";
@@ -522,7 +523,7 @@ export function startApplication(teacherRepository, updateService) {
         details.className = "template-card-details";
         details.textContent = `حجم الورقة: ${template.paperSize}`;
         card.append(name, details);
-        card.addEventListener("click", () => renderTemplateEditor(template));
+        card.addEventListener("click", () => openTemplateActions(template));
         list.append(card);
       });
     } catch (error) {
@@ -530,6 +531,162 @@ export function startApplication(teacherRepository, updateService) {
       if (list) list.textContent = "تعذر تحميل القوالب المحفوظة.";
       showToast("تعذر تحميل القوالب.", "error");
     }
+  }
+
+  /* يعرض إجراءات القالب المحدد وينفذ العملية التي يختارها المستخدم. */
+  async function openTemplateActions(template) {
+    const action = await showCustomDialog({
+      title: "إجراءات القالب",
+      message: template.name,
+      actions: [
+        { label: "تحرير", value: "edit", type: "info" },
+        { label: "تصدير", value: "export" },
+        { label: "استيراد", value: "import" },
+        { label: "حذف", value: "delete", type: "danger" }
+      ]
+    });
+
+    if (action === "edit") {
+      renderTemplateEditor(template);
+      return;
+    }
+    if (action === "export") {
+      await exportTemplate(template);
+      return;
+    }
+    if (action === "import") {
+      chooseTemplateImportFile(template);
+      return;
+    }
+    if (action === "delete") {
+      const confirmation = await showCustomDialog({
+        title: "تأكيد حذف القالب",
+        message: "هل تريد حذف القالب «" + template.name + "»؟ لا يمكن التراجع عن هذا الإجراء.",
+        type: "warning",
+        actions: [
+          { label: "حذف القالب", value: "confirm", type: "danger" },
+          { label: "إلغاء", value: "cancel" }
+        ]
+      });
+      if (confirmation !== "confirm") return;
+      try {
+        await teacherRepository.deleteTemplate(template.id);
+        showToast("تم حذف القالب.", "success");
+        await renderTemplateLibrary();
+      } catch (error) {
+        console.error("Could not delete template:", error);
+        showToast("تعذر حذف القالب.", "error");
+      }
+    }
+  }
+
+  /* ينشئ نسخة JSON من القالب ويحفظها في مستندات الجهاز أو ينزلها في المتصفح. */
+  async function exportTemplate(template) {
+    const safeName = String(template.name || "template")
+      .trim()
+      .replace(/[\\/:*?"<>|]+/g, "-")
+      .replace(/\\s+/g, "-") || "template";
+    const fileName = "quiz-template-" + safeName + ".json";
+    const fileContent = JSON.stringify({
+      format: "quiz-template",
+      schemaVersion: 1,
+      template: {
+        name: template.name,
+        paperSize: template.paperSize,
+        margins: template.margins,
+        startHeader: template.startHeader
+      }
+    }, null, 2);
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Filesystem.writeFile({
+          path: "Quiz Templates/" + fileName,
+          data: fileContent,
+          directory: Directory.Documents,
+          encoding: Encoding.UTF8,
+          recursive: true
+        });
+        showToast("تم تصدير القالب إلى مجلد المستندات داخل Quiz Templates.", "success");
+        return;
+      }
+
+      const file = new Blob([fileContent], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("تم تجهيز ملف القالب للتنزيل.", "success");
+    } catch (error) {
+      console.error("Could not export template:", error);
+      showToast("تعذر تصدير القالب إلى التخزين.", "error");
+    }
+  }
+
+  /* يفتح منتقي الملفات ويستبدل بيانات القالب الحالي بعد التحقق من الملف المستورد. */
+  function chooseTemplateImportFile(currentTemplate) {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".json,application/json";
+    input.hidden = true;
+    const cleanup = () => input.remove();
+
+    input.addEventListener("cancel", cleanup, { once: true });
+    input.addEventListener("change", async () => {
+      const file = input.files?.[0];
+      cleanup();
+      if (!file) return;
+
+      try {
+        const parsed = JSON.parse(await file.text());
+        const imported = parsed?.format === "quiz-template" ? parsed.template : parsed;
+        if (!imported || typeof imported !== "object" || Array.isArray(imported)) {
+          throw new Error("invalid-template");
+        }
+        if (typeof imported.name !== "string" || !imported.name.trim()) {
+          throw new Error("invalid-name");
+        }
+        if (!["A3", "A4", "A5"].includes(imported.paperSize)) {
+          throw new Error("invalid-paper-size");
+        }
+        if (!imported.margins || typeof imported.margins !== "object" || Array.isArray(imported.margins)) {
+          throw new Error("invalid-margins");
+        }
+        if (!imported.startHeader || typeof imported.startHeader !== "object" || Array.isArray(imported.startHeader)) {
+          throw new Error("invalid-header");
+        }
+
+        const margins = {};
+        for (const side of ["top", "bottom", "right", "left"]) {
+          const value = imported.margins[side] ?? 10;
+          if (value === "" || !Number.isFinite(Number(value)) || Number(value) < 0) {
+            throw new Error("invalid-margin");
+          }
+          margins[side] = String(Number(value));
+        }
+
+        const replacement = {
+          id: currentTemplate.id,
+          name: imported.name.trim(),
+          paperSize: imported.paperSize,
+          margins,
+          startHeader: normalizeStartHeader(imported.startHeader)
+        };
+        await teacherRepository.saveTemplate(replacement);
+        showToast("تم استبدال بيانات القالب بالملف المستورد.", "success");
+        await renderTemplateLibrary();
+      } catch (error) {
+        console.error("Could not import template:", error);
+        showToast("ملف القالب غير صالح أو تعذر استيراده. لم تتغير بيانات القالب الحالي.", "error");
+      }
+    }, { once: true });
+
+    document.body.append(input);
+    input.click();
   }
 
   /* ينشئ قالباً جديداً أو يفتح بيانات قالب محفوظ مع الحفاظ على إعداداته. */
