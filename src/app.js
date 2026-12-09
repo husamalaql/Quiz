@@ -585,7 +585,7 @@ export function startApplication(teacherRepository, updateService) {
     const safeName = String(template.name || "template")
       .trim()
       .replace(/[\\/:*?"<>|]+/g, "-")
-      .replace(/\\s+/g, "-") || "template";
+      .replace(/\s+/g, "-") || "template";
     const fileName = "quiz-template-" + safeName + ".json";
     const fileContent = JSON.stringify({
       format: "quiz-template",
