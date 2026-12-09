@@ -893,6 +893,9 @@ export function startApplication(teacherRepository, updateService) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
           </button>
           <h1>تحرير ترويسة يتبع</h1>
+          <button class="dashboard-toolbar-button" id="continuation-element-dimensions" type="button" aria-label="أبعاد المكون" title="أبعاد المكون" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M12 4v16"/></svg>
+          </button>
           <button class="dashboard-toolbar-button" id="continuation-editor-back" type="button" aria-label="العودة" title="العودة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
@@ -905,6 +908,10 @@ export function startApplication(teacherRepository, updateService) {
       const firstEditor = app.querySelector("#continuation-first-editor .continuation-editor-instance");
       const secondEditor = app.querySelector("#continuation-second-editor .continuation-editor-instance");
       const sharedToolbar = app.querySelector("#continuation-shared-toolbar");
+      const sharedDimensionsButton = app.querySelector("#continuation-element-dimensions");
+      sharedDimensionsButton.addEventListener("click", () => {
+        if (sharedToolbar._activeDimensionsHandler) void sharedToolbar._activeDimensionsHandler();
+      });
       renderTemplateSectionEditorInstance("continuation", "firstPage", firstEditor, sharedToolbar, true);
       renderTemplateSectionEditorInstance("continuation", "secondPage", secondEditor, sharedToolbar, false);
       app.querySelector("#continuation-editor-save").addEventListener("click", async () => {
@@ -1046,6 +1053,7 @@ export function startApplication(teacherRepository, updateService) {
         selectionToolbar.hidden = !element;
         selectionToolbar.innerHTML = element ? makeIconButton("delete", "حذف المكون") : "";
         dimensionsButton.disabled = !element;
+        if (sharedToolbarHost?._activeDimensionsButton) sharedToolbarHost._activeDimensionsButton.disabled = !element;
       }
 
       function updateSectionHeight() {
@@ -1240,15 +1248,11 @@ export function startApplication(teacherRepository, updateService) {
       });
 
       dimensionsButton.addEventListener("click", () => { void openDimensionsDialog(); });
-      if (sharedToolbarHost) {
-        sharedToolbarHost.addEventListener("requestdimensions", () => {
-          if (sharedToolbarHost._activeDimensionsHandler) void sharedToolbarHost._activeDimensionsHandler();
-        });
-      }
       const activateSection = () => {
         if (!sharedToolbarHost) return;
         if (toolbar.parentElement !== sharedToolbarHost) sharedToolbarHost.replaceChildren(toolbar);
         sharedToolbarHost._activeDimensionsHandler = openDimensionsDialog;
+        sharedToolbarHost._activeDimensionsButton = editor.closest(".template-continuation-editors-page")?.querySelector("#continuation-element-dimensions") || null;
         editor.closest(".template-continuation-editors")?.querySelectorAll(".template-continuation-editor").forEach((item) => {
           item.classList.toggle("is-active-paper", item.contains(paper));
         });
