@@ -48,18 +48,26 @@ function normalizeStartHeader(source) {
   const sourceCards = Array.isArray(value.cards) ? value.cards : legacyCards;
   const cards = sourceCards.map((card, index) => ({
     id: String(card.id || "card-" + (index + 1)),
+    type: card.type === "image" || (!card.type && card.contentImageDataUrl) ? "image" : "shape",
     text: String(card.text || ""),
+    cells: Array.isArray(card.cells) && card.cells.length ? card.cells.map((cell) => ({ text: String(cell?.text || "") })) : [{ text: String(card.text || "") }],
+    grid: { rows: Math.max(1, Math.min(12, Number(card.grid?.rows) || 1)), columns: Math.max(1, Math.min(12, Number(card.grid?.columns) || 1)) },
     contentImageDataUrl: String(card.contentImageDataUrl || ""),
-    backgroundColor: /^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff",
+    imageFit: ["cover", "contain", "fill", "scale-down"].includes(card.imageFit) ? card.imageFit : "contain",
+    imageOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.imageOpacity)) ? Number(card.imageOpacity) : 100)),
+    backgroundColor: card.backgroundColor === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff"),
     backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
     backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
     border: {
       enabled: card.border?.enabled !== false,
-      color: /^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba",
+      color: card.border?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba"),
       width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
       opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
-      style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
+      style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid",
+      edges: card.border?.edges && typeof card.border.edges === "object" ? { ...card.border.edges } : {}
     },
+    cornerDirection: ["all", "top", "bottom", "right", "left"].includes(card.cornerDirection) ? card.cornerDirection : "all",
+    cornerRadiusValue: Math.max(0, Math.min(100, Number(card.cornerRadiusValue ?? card.cornerRadii?.topLeft) || 0)),
     cornerRadii: Object.fromEntries(["topLeft", "topRight", "bottomRight", "bottomLeft"].map((corner) => [
       corner, Math.max(0, Math.min(100, Number.isFinite(Number(card.cornerRadii?.[corner]))
         ? Number(card.cornerRadii[corner])
@@ -69,13 +77,18 @@ function normalizeStartHeader(source) {
       fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
       fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
       direction: card.typography?.direction === "ltr" ? "ltr" : "rtl",
-      color: /^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c",
+      color: card.typography?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c"),
       colorOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.typography?.colorOpacity)) ? Number(card.typography.colorOpacity) : 100)),
+      fontFamily: String(card.typography?.fontFamily || "Arial"),
+      lineHeight: Math.max(0.8, Math.min(3, Number(card.typography?.lineHeight) || 1.4)),
+      letterSpacing: Math.max(-2, Math.min(20, Number(card.typography?.letterSpacing) || 0)),
       textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
-      wordSpacing: ["normal", "0.25em", "0.5em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
+      wordSpacing: ["normal", "0.15em", "0.25em", "0.5em", "1em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
     },
+    numbering: { active: Boolean(card.numbering?.active), type: ["letters", "numbers", "disc", "square", "circle", "empty-square"].includes(card.numbering?.type) ? card.numbering.type : "numbers", value: Math.max(1, Number(card.numbering?.value) || 1) },
+    alignment: { horizontal: ["right", "center", "left"].includes(card.alignment?.horizontal) ? card.alignment.horizontal : "right", vertical: ["top", "center", "bottom"].includes(card.alignment?.vertical) ? card.alignment.vertical : "top", distribution: ["height", "content", "first-last"].includes(card.alignment?.distribution) ? card.alignment.distribution : "content" },
     layout: {
-      widthMode: card.layout?.widthMode === "fixed" ? "fixed" : "auto",
+      widthMode: card.layout?.widthMode === "fixed" || (card.type === "image" && !card.layout?.widthMode) ? "fixed" : "auto",
       width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
       heightMode: card.layout?.heightMode === "fixed" ? "fixed" : "auto",
       height: Math.max(5, Math.min(300, Number(card.layout?.height) || 20))
@@ -996,22 +1009,24 @@ export function startApplication(teacherRepository, updateService) {
       const usableWidthMm = Math.max(0, paperWidthMm - pageMarginsMm.left - pageMarginsMm.right);
       const icons = {
         add: '<path d="M12 5v14M5 12h14"/>',
-        remove: '<path d="M5 12h14"/>',
-        border: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h18M3 16h18"/>',
-        background: '<circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/>',
         image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+        remove: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6M14 10v6"/>',
+        border: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>',
+        background: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8"/>',
         text: '<path d="M4 5h16M12 5v14M8 19h8"/>',
-        layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
-        padding: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/>',
-        margin: '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M2 6V2h4M18 2h4v4M22 18v4h-4M6 22H2v-4"/>',
+        numbering: '<path d="M4 6h2v5M4 11h3M4 15h3M4 19h3M11 7h9M11 12h9M11 17h9"/>',
         align: '<path d="M4 5h16M4 9h10M4 13h16M4 17h10M4 21h16"/>',
-        bold: '<path d="M7 4h7a4 4 0 0 1 0 8H7zM7 12h8a4 4 0 0 1 0 8H7z"/>',
-        forward: '<path d="M4 12h15M13 6l6 6-6 6"/><path d="M4 5v14"/>',
-        backward: '<path d="M20 12H5M11 6l-6 6 6 6"/><path d="M20 5v14"/>',
+        splitH: '<rect x="3" y="3" width="18" height="18"/><path d="M3 12h18"/>',
+        splitV: '<rect x="3" y="3" width="18" height="18"/><path d="M12 3v18"/>',
+        fit: '<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/>',
+        forward: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+        backward: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
         widthMode: '<path d="M4 7h16M4 17h16M7 4 4 7l3 3M17 14l3 3-3 3"/>',
         heightMode: '<path d="M7 4v16M17 4v16M4 7l3-3 3 3M14 17l3 3 3-3"/>',
-        fit: '<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/><path d="M9 9 3 3M15 9l6-6M9 15l-6 6M15 15l6 6"/>',
-        corners: '<rect x="3" y="3" width="18" height="18" rx="6"/>'
+        corners: '<rect x="3" y="3" width="18" height="18" rx="6"/>',
+        startNumber: '<path d="M5 5h14M5 12h14M5 19h14"/><path d="m8 3-3 2 3 2"/>',
+        continueNumber: '<path d="M4 6h10M4 12h10M4 18h10M18 4v8m-3-3 3 3 3-3"/>',
+        endNumber: '<path d="M5 5h14M5 12h14M5 19h14"/><path d="m16 9 4 3-4 3"/>'
       };
       const iconButton = (action, title, path, extra = "") => '<button type="button" class="card-tool-icon ' + extra + '" data-card-tool="' + action + '" title="' + title + '" aria-label="' + title + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg></button>';
       app.className = "template-start-header-page";
@@ -1027,43 +1042,40 @@ export function startApplication(teacherRepository, updateService) {
         </header>
         <nav class="card-designer-toolbar" aria-label="أدوات تحرير القسم">
           <div class="card-toolbar-groups">
-            <section class="card-toolbar-group" aria-label="إدارة البطاقات">
+            <section class="card-toolbar-group" aria-label="إدراج">
               <div class="card-toolbar-actions">
-                ${iconButton("add", "إضافة بطاقة", icons.add, "card-tool-primary")}
-                ${iconButton("remove", "حذف البطاقة المحددة", icons.remove)}
+                ${iconButton("insert-image", "إدراج صورة", icons.image, "card-tool-primary")}
+                ${iconButton("add", "إدراج مربع", icons.add)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="ترتيب البطاقات">
+            <section class="card-toolbar-group" aria-label="تحرير العنصر">
               <div class="card-toolbar-actions">
-                ${iconButton("forward", "رفع البطاقة", icons.forward)}
-                ${iconButton("backward", "خفض البطاقة", icons.backward)}
+                ${iconButton("remove", "حذف العنصر", icons.remove)}
+                ${iconButton("image-options", "خصائص الصورة", icons.fit)}
+                ${iconButton("shape-options", "خصائص المربع", icons.border)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="مظهر البطاقة">
+            <section class="card-toolbar-group" aria-label="الحدود والألوان">
               <div class="card-toolbar-actions">
-                ${iconButton("border", "إعدادات الإطار", icons.border)}
-                ${iconButton("background", "لون خلفية البطاقة", icons.background)}
-                ${iconButton("image", "اختيار صورة خلفية", icons.image)}
+                ${iconButton("border", "الحدود", icons.border)}
+                ${iconButton("background", "لون الخلفية", icons.background)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="تنسيق النص">
+            <section class="card-toolbar-group" aria-label="الخط">
               <div class="card-toolbar-actions">
-                ${iconButton("text", "تنسيق النص", icons.text)}
-                ${iconButton("bold", "سماكة الخط", icons.bold)}
-                ${iconButton("align", "اتجاه ومحاذاة النص", icons.align)}
+                ${iconButton("text", "تنسيق الخط", icons.text)}
+                ${iconButton("numbering", "الترقيم", icons.numbering)}
+                ${iconButton("align", "المحاذاة والتوزيع", icons.align)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="أبعاد البطاقة">
-              <div class="card-toolbar-actions">${iconButton("layout", "العرض والارتفاع", icons.layout)}</div>
+            <section class="card-toolbar-group" aria-label="تقسيم المربع">
+              <div class="card-toolbar-actions">
+                ${iconButton("split-horizontal", "تقسيم أفقي", icons.splitH)}
+                ${iconButton("split-vertical", "تقسيم عمودي", icons.splitV)}
+              </div>
             </section>
             <section class="card-toolbar-group" aria-label="عرض الورقة">
-              <div class="card-toolbar-actions">${iconButton("fit", "عرض الورقة كاملة", icons.fit)}</div>
-            </section>
-            <section class="card-toolbar-group" aria-label="المسافات">
-              <div class="card-toolbar-actions">
-                ${iconButton("padding", "المسافة الداخلية", icons.padding)}
-                ${iconButton("margin", "المسافة الخارجية", icons.margin)}
-              </div>
+              <div class="card-toolbar-actions">${iconButton("fit", "ملاءمة الورقة", icons.fit)}</div>
             </section>
           </div>
           <div class="card-tool-panel" id="card-tool-panel" hidden></div>
@@ -1177,41 +1189,51 @@ export function startApplication(teacherRepository, updateService) {
         if (!activeTool || !card) {
           panel.hidden = true;
           panel.innerHTML = "";
-          updateToolbarColorIcon();
           return;
         }
         panel.hidden = false;
-        const p = card.padding, m = card.margin;
-        const maxCardWidthMm = Math.max(1, usableWidthMm - (card.position?.x || 0) - m.left - m.right);
+        const borderSettings =
+          colorField("border.color", "لون الحدود", card.border.color, card.border.opacity) +
+          field("border.width", "سماكة الحدود", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
+          field("border.style", "نوع الحدود", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
+          field("border.opacity", "شفافية الحدود", "number", card.border.opacity, { min: 0, max: 100 }) +
+          field("cornerDirection", "اتجاه تدوير الزوايا", "select", card.cornerDirection, { items: [["all","كل الزوايا"],["top","العلوية"],["bottom","السفلية"],["right","اليمنى"],["left","اليسرى"]] }) +
+          field("cornerRadiusValue", "قيمة التدوير (0 للزاوية الحادة)", "number", card.cornerRadiusValue, { min: 0, max: 100 }) +
+          '<span class="card-panel-note">انقر مباشرة على أي ضلع في البطاقة لإضافة الحد أو إزالته.</span>';
         const panels = {
-          border: colorField("border.color", "لون الإطار", card.border.color, card.border.opacity) +
-            field("border.width", "سماكة الإطار", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
-            field("border.style", "نمط الإطار", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
-            field("cornerRadii.topLeft", "الزاوية العلوية اليسرى", "number", card.cornerRadii.topLeft, { min: 0, max: 100, step: 1 }) +
-            field("cornerRadii.topRight", "الزاوية العلوية اليمنى", "number", card.cornerRadii.topRight, { min: 0, max: 100, step: 1 }) +
-            field("cornerRadii.bottomRight", "الزاوية السفلية اليمنى", "number", card.cornerRadii.bottomRight, { min: 0, max: 100, step: 1 }) +
-            field("cornerRadii.bottomLeft", "الزاوية السفلية اليسرى", "number", card.cornerRadii.bottomLeft, { min: 0, max: 100, step: 1 }),
+          border: borderSettings,
           background: colorField("backgroundColor", "لون الخلفية", card.backgroundColor, card.backgroundOpacity) +
-            iconButton("choose-background-image", "اختيار صورة الخلفية", icons.image),
-          text: field("typography.fontSize", "حجم النص", "number", card.typography.fontSize, { min: 6, max: 96 }) +
-            colorField("typography.color", "لون النص", card.typography.color, card.typography.colorOpacity) +
+            field("backgroundOpacity", "شفافية الخلفية", "number", card.backgroundOpacity, { min: 0, max: 100 }),
+          text: field("typography.fontFamily", "نوع الخط", "select", card.typography.fontFamily, { items: [["Arial","Arial"],["Tahoma","Tahoma"],["Cairo","Cairo"],["Amiri","Amiri"],["Times New Roman","Times New Roman"],["Courier New","Courier New"]] }) +
+            field("typography.fontSize", "حجم الخط", "number", card.typography.fontSize, { min: 6, max: 96 }) +
+            field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }) +
+            colorField("typography.color", "لون الخط", card.typography.color, card.typography.colorOpacity) +
             field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
-            field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
-          bold: field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }),
-          align: field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
-            field("typography.wordSpacing", "توزيع الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.25em","متوسط"],["0.5em","واسع"]] }) +
-            field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
-          layout: modeToggle("layout.widthMode", "العرض حسب المحتوى", "widthMode", card.layout.widthMode === "auto") +
-            field("layout.width", "العرض بالملليمتر", "number", Math.min(card.layout.width, maxCardWidthMm), { min: 1, max: maxCardWidthMm, step: 1, disabled: card.layout.widthMode === "auto" }) +
-            modeToggle("layout.heightMode", "الارتفاع حسب المحتوى", "heightMode", card.layout.heightMode === "auto") +
-            field("layout.height", "الارتفاع بالملليمتر", "number", card.layout.height, { min: 5, max: 300, step: 1, disabled: card.layout.heightMode === "auto" }),
-          padding: ["top","right","bottom","left"].map((side) =>
-            field("padding." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", p[side], {min:0,max:100})).join(""),
-          margin: ["top","right","bottom","left"].map((side) =>
-            field("margin." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", m[side], {min:0,max:100})).join("")
+            field("typography.wordSpacing", "تباعد الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.15em","قليل"],["0.25em","متوسط"],["0.5em","واسع"],["1em","واسع جداً"]] }) +
+            field("typography.lineHeight", "تباعد الأسطر", "number", card.typography.lineHeight, { min: 0.8, max: 3, step: 0.1 }) +
+            field("typography.letterSpacing", "تمدد الحروف", "number", card.typography.letterSpacing, { min: -2, max: 20, step: 0.1 }),
+          "image-options": iconButton("replace-image", "تعديل الصورة", icons.image) +
+            field("imageFit", "طريقة عرض الصورة", "select", card.imageFit, { items: [["fill","تمدد"],["scale-down","انكماش"],["contain","حسب المحتوى"]] }) +
+            field("imageOpacity", "شفافية الصورة", "number", card.imageOpacity, { min: 0, max: 100 }) +
+            field("layout.width", "عرض الصورة", "number", card.layout.width, { min: 1, max: usableWidthMm }) +
+            field("layout.height", "ارتفاع الصورة", "number", card.layout.height, { min: 1, max: 300 }),
+          "shape-options": colorField("backgroundColor", "لون المربع", card.backgroundColor, card.backgroundOpacity) +
+            field("backgroundOpacity", "شفافية المربع", "number", card.backgroundOpacity, { min: 0, max: 100 }) +
+            field("grid.rows", "عدد الصفوف", "number", card.grid.rows, { min: 1, max: 12 }) +
+            field("grid.columns", "عدد الأعمدة", "number", card.grid.columns, { min: 1, max: 12 }) +
+            field("cornerDirection", "اتجاه تدوير الزوايا", "select", card.cornerDirection, { items: [["all","كل الزوايا"],["top","العلوية"],["bottom","السفلية"],["right","اليمنى"],["left","اليسرى"]] }) +
+            field("cornerRadiusValue", "قيمة التدوير", "number", card.cornerRadiusValue, { min: 0, max: 100 }),
+          numbering: '<span class="card-numbering-current">' + (() => { const previous = headerData.cards.slice(0, headerData.cards.indexOf(card)).reverse().find((item) => item.numbering?.active); const current = card.numbering.active ? card.numbering : previous?.numbering; const names = { letters: "حروف", numbers: "أرقام", disc: "●", square: "■", circle: "○", "empty-square": "□" }; return current ? "الترقيم الحالي: " + names[current.type] + " - " + current.value : "لا يوجد ترقيم نشط"; })() + '</span>' +
+            '<div class="card-numbering-actions">' +
+            ['continue','end','start'].map((action) => '<button type="button" class="card-tool-icon" data-numbering-action="' + action + '" title="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '" aria-label="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ({continue:icons.continueNumber,end:icons.endNumber,start:icons.startNumber})[action] + '</svg></button>').join('') +
+            '</div>' +
+            field("numbering.type", "نمط الترقيم", "select", card.numbering.type, { items: [["letters","حروف"],["numbers","أرقام"],["disc","●"],["square","■"],["circle","○"],["empty-square","□"]] }) +
+            field("numbering.value", "رقم البداية", "number", card.numbering.value, { min: 1, max: 9999 }),
+          align: field("alignment.horizontal", "المحاذاة الأفقية", "select", card.alignment.horizontal, { items: [["right","يمين"],["center","توسيط"],["left","يسار"]] }) +
+            field("alignment.vertical", "المحاذاة العمودية", "select", card.alignment.vertical, { items: [["top","أعلى"],["center","توسيط"],["bottom","أسفل"]] }) +
+            field("alignment.distribution", "التوزيع", "select", card.alignment.distribution, { items: [["height","حسب الارتفاع"],["content","حسب المحتوى"],["first-last","حسب أول وآخر مكوّن"]] })
         };
         panel.innerHTML = panels[activeTool] || "";
-        updateToolbarColorIcon();
       }
 
       /* تفتح نافذة اختيار اللون وتطبق اللون وشفافيته على الخاصية المحددة. */
@@ -1222,18 +1244,52 @@ export function startApplication(teacherRepository, updateService) {
         let target = card;
         for (const part of parts.slice(0, -1)) target = target[part];
         const colorKey = parts[parts.length - 1];
-        const opacityKey = fieldPath === "backgroundColor"
-          ? "backgroundOpacity"
-          : fieldPath === "border.color" ? "opacity" : "colorOpacity";
+        const opacityKey = fieldPath === "backgroundColor" ? "backgroundOpacity" :
+          fieldPath === "border.color" ? "opacity" : "colorOpacity";
+        let selectedColor = target[colorKey] || "#ffffff";
         const body = document.createElement("div");
         body.className = "card-color-dialog";
+        const palette = document.createElement("div");
+        palette.className = "card-color-palette";
+        const colors = [
+          "#000000","#262626","#404040","#595959","#737373","#8c8c8c","#a6a6a6","#bfbfbf","#d9d9d9","#f2f2f2","#ffffff",
+          "#7f1d1d","#991b1b","#b91c1c","#dc2626","#ef4444","#f87171","#fecaca",
+          "#7c2d12","#9a3412","#c2410c","#ea580c","#f97316","#fb923c","#fed7aa",
+          "#78350f","#92400e","#b45309","#d97706","#f59e0b","#fbbf24","#fef3c7",
+          "#365314","#3f6212","#4d7c0f","#65a30d","#84cc16","#a3e635","#ecfccb",
+          "#14532d","#166534","#15803d","#16a34a","#22c55e","#86efac","#dcfce7",
+          "#134e4a","#115e59","#0f766e","#0d9488","#14b8a6","#5eead4","#ccfbf1",
+          "#164e63","#075985","#0369a1","#0284c7","#0ea5e9","#7dd3fc","#e0f2fe",
+          "#1e3a8a","#1d4ed8","#2563eb","#3b82f6","#60a5fa","#bfdbfe",
+          "#312e81","#4338ca","#4f46e5","#6366f1","#818cf8","#c7d2fe",
+          "#581c87","#6b21a8","#7e22ce","#9333ea","#a855f7","#d8b4fe",
+          "#831843","#9d174d","#be185d","#db2777","#ec4899","#f9a8d4",
+          "#44403c","#57534e","#78716c","#a8a29e","#d6d3d1"
+        ];
+        colors.forEach((color) => {
+          const swatch = document.createElement("button");
+          swatch.type = "button";
+          swatch.className = "card-color-preset";
+          swatch.dataset.presetColor = color;
+          swatch.style.backgroundColor = color;
+          swatch.setAttribute("aria-label", color);
+          palette.append(swatch);
+        });
+        const noColor = document.createElement("button");
+        noColor.type = "button";
+        noColor.className = "card-color-none";
+        noColor.textContent = "بدون لون";
+        noColor.dataset.presetColor = "transparent";
+        palette.append(noColor);
+        const controls = document.createElement("div");
+        controls.className = "card-color-dialog-controls";
         const colorLabel = document.createElement("label");
         colorLabel.className = "card-color-dialog-label";
-        colorLabel.textContent = "اللون";
+        colorLabel.textContent = "اختيار لون مخصص";
         const colorInput = document.createElement("input");
         colorInput.type = "color";
-        colorInput.value = target[colorKey] || "#ffffff";
-        colorInput.setAttribute("aria-label", "اللون");
+        colorInput.value = selectedColor === "transparent" ? "#ffffff" : selectedColor;
+        colorInput.setAttribute("aria-label", "اختيار لون مخصص");
         const opacityLabel = document.createElement("label");
         opacityLabel.className = "card-color-dialog-label";
         opacityLabel.textContent = "الشفافية";
@@ -1249,30 +1305,18 @@ export function startApplication(teacherRepository, updateService) {
         const preview = document.createElement("span");
         preview.className = "card-color-dialog-preview";
         const updatePreview = () => {
-          preview.style.backgroundColor = colorWithOpacity(colorInput.value, opacityInput.value);
+          preview.style.backgroundColor = selectedColor === "transparent" ? "transparent" : colorWithOpacity(colorInput.value, opacityInput.value);
           opacityValue.textContent = opacityInput.value + "%";
         };
-        const palette = document.createElement("div");
-        palette.className = "card-color-palette";
-        ["#000000","#ffffff","#d32f2f","#ef6c00","#f9a825","#2e7d32","#00838f","#1565c0","#5e35b1","#8e24aa","#795548","#607d8b"].forEach((color) => {
-          const swatch = document.createElement("button");
-          swatch.type = "button";
-          swatch.className = "card-color-preset";
-          swatch.dataset.presetColor = color;
-          swatch.style.backgroundColor = color;
-          swatch.setAttribute("aria-label", color);
-          palette.append(swatch);
-        });
         palette.addEventListener("click", (event) => {
           const swatch = event.target.closest("[data-preset-color]");
           if (!swatch) return;
-          colorInput.value = swatch.dataset.presetColor;
+          selectedColor = swatch.dataset.presetColor;
+          if (selectedColor !== "transparent") colorInput.value = selectedColor;
           updatePreview();
         });
-        colorInput.addEventListener("input", updatePreview);
+        colorInput.addEventListener("input", () => { selectedColor = colorInput.value; updatePreview(); });
         opacityInput.addEventListener("input", updatePreview);
-        const controls = document.createElement("div");
-        controls.className = "card-color-dialog-controls";
         controls.append(colorLabel, colorInput, opacityLabel, opacityInput, opacityValue, preview);
         body.append(palette, controls);
         updatePreview();
@@ -1286,7 +1330,7 @@ export function startApplication(teacherRepository, updateService) {
           ]
         });
         if (result !== "save") return;
-        target[colorKey] = colorInput.value;
+        target[colorKey] = selectedColor;
         target[opacityKey] = Number(opacityInput.value);
         if (fieldPath === "backgroundColor") card.backgroundImageDataUrl = "";
         renderCards();
@@ -1301,7 +1345,14 @@ export function startApplication(teacherRepository, updateService) {
         const key = parts[parts.length - 1];
         let value = input.type === "number" ? Number(input.value) : input.value;
         if (input.type === "number" && !Number.isFinite(value)) return;
+        if (input.dataset.cardField === "numbering.active") value = value === "1";
         if (parts[0] === "cornerRadii") value = Math.max(0, Math.min(100, value));
+        if (input.dataset.cardField === "cornerRadiusValue") {
+          const sides = { all: ["topLeft","topRight","bottomRight","bottomLeft"], top: ["topLeft","topRight"], bottom: ["bottomLeft","bottomRight"], right: ["topRight","bottomRight"], left: ["topLeft","bottomLeft"] };
+          (sides[card.cornerDirection] || sides.all).forEach((corner) => { card.cornerRadii[corner] = Math.max(0, Math.min(100, value)); });
+        }
+        if (parts[0] === "grid") value = Math.max(1, Math.min(12, Math.round(value)));
+        if (parts[0] === "layout") value = Math.max(1, Math.min(300, value));
         target[key] = value;
         if (parts[0] === "layout") {
           const maxCardWidthMm = Math.max(1, usableWidthMm - card.margin.left - card.margin.right);
@@ -1386,7 +1437,7 @@ export function startApplication(teacherRepository, updateService) {
           element.append(moveHandle);
           element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
           if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
-          element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+          element.style.border = "none";
           element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
           element.style.zIndex = String(index + 1);
           if (card.position) {
@@ -1407,30 +1458,121 @@ export function startApplication(teacherRepository, updateService) {
           element.style.direction = card.typography.direction;
           element.style.textAlign = card.typography.textAlign;
           element.style.wordSpacing = card.typography.wordSpacing;
-          const content = document.createElement("div");
-          content.className = "header-design-card-content";
-          content.contentEditable = "true";
-          content.setAttribute("role","textbox");
-          content.setAttribute("aria-multiline","true");
-          content.setAttribute("data-placeholder","اكتب محتوى البطاقة");
-          content.textContent = card.text;
-          content.addEventListener("input", () => {
-            card.text = content.innerText;
-            updateHeaderContentHeight();
-          });
-          element.append(content);
-          if (card.contentImageDataUrl) {
+          element.style.fontFamily = card.typography.fontFamily;
+          element.style.lineHeight = String(card.typography.lineHeight);
+          element.style.letterSpacing = card.typography.letterSpacing + "px";
+          const rows = Math.max(1, Number(card.grid?.rows) || 1);
+          const columns = Math.max(1, Number(card.grid?.columns) || 1);
+          const edgeOn = (key) => Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
+            ? Boolean(card.border.edges[key]) : card.border.enabled;
+          const grid = document.createElement("div");
+          grid.className = "header-card-grid";
+          grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+          grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
+          grid.style.width = "100%";
+          grid.style.minHeight = card.layout.heightMode === "fixed" ? "100%" : "0";
+          grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : card.alignment.distribution === "content" ? "space-around" : "start";
+          if (card.type === "image") {
+            const cell = document.createElement("div");
+            cell.className = "header-card-grid-cell";
+            cell.style.display = "flex";
+            cell.style.flexDirection = "column";
+            const edgeSides = [["top","h:0:0"],["right","v:0:1"],["bottom","h:1:0"],["left","v:0:0"]];
+            edgeSides.forEach(([side, key]) => {
+              if (edgeOn(key) && card.border.width > 0) {
+                cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
+                  card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
+              }
+              const edge = document.createElement("button");
+              edge.type = "button";
+              edge.className = "header-card-edge header-card-edge-" + side + (edgeOn(key) ? " is-on" : "");
+              edge.dataset.edgeKey = key;
+              edge.dataset.cardId = card.id;
+              edge.title = "تبديل الحد";
+              edge.setAttribute("aria-label", "تبديل الحد " + side);
+              edge.hidden = activeTool !== "border" || card.id !== selectedCardId;
+              cell.append(edge);
+            });
             const image = document.createElement("img");
-            image.className = "header-design-card-content-image";
+            image.className = "header-design-card-content-image is-inserted-image";
             image.src = card.contentImageDataUrl;
-            image.alt = "";
+            image.alt = "صورة مضافة إلى القالب";
+            image.style.width = "100%";
+            image.style.height = card.layout.heightMode === "fixed" ? "100%" : (card.previewImageHeightMm || 20) + "mm";
+            image.style.maxWidth = "100%";
+            image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
+            image.style.opacity = String(card.imageOpacity / 100);
+            if (!card.contentImageDataUrl) {
+              image.alt = "لم يتم اختيار صورة";
+              image.style.minHeight = "28px";
+            }
             image.addEventListener("load", updateHeaderContentHeight, { once: true });
-            element.append(image);
+            cell.append(image);
+            grid.append(cell);
+          } else {
+            const cellCount = rows * columns;
+            while (card.cells.length < cellCount) card.cells.push({ text: "" });
+            card.cells = card.cells.slice(0, cellCount);
+            card.cells.forEach((cellData, cellIndex) => {
+              const row = Math.floor(cellIndex / columns);
+              const column = cellIndex % columns;
+              const cell = document.createElement("div");
+              cell.className = "header-card-grid-cell";
+              cell.style.display = "flex";
+              cell.style.flexDirection = "column";
+              cell.dataset.cellIndex = String(cellIndex);
+              const sides = [
+                ["top", "h:" + row + ":" + column],
+                ["right", "v:" + row + ":" + (column + 1)],
+                ["bottom", "h:" + (row + 1) + ":" + column],
+                ["left", "v:" + row + ":" + column]
+              ];
+              sides.forEach(([side, key]) => {
+                if (edgeOn(key) && card.border.width > 0) {
+                  cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
+                    card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
+                }
+                const edge = document.createElement("button");
+                edge.type = "button";
+                edge.className = "header-card-edge header-card-edge-" + side + (edgeOn(key) ? " is-on" : "");
+                edge.dataset.edgeKey = key;
+                edge.dataset.cardId = card.id;
+                edge.title = "تبديل الحد";
+                edge.setAttribute("aria-label", "تبديل الحد " + side);
+                edge.hidden = activeTool !== "border";
+                cell.append(edge);
+              });
+              const content = document.createElement("div");
+              content.className = "header-design-card-content";
+              content.contentEditable = "true";
+              content.setAttribute("role", "textbox");
+              content.setAttribute("aria-multiline", "true");
+              content.setAttribute("data-placeholder", "اكتب محتوى الخلية");
+              content.textContent = cellData.text;
+              content.style.textAlign = card.alignment.horizontal;
+              content.style.alignSelf = card.alignment.vertical === "center" ? "center" : card.alignment.vertical === "bottom" ? "end" : "start";
+              if (cellIndex === 0 && card.numbering.active) {
+                const marker = document.createElement("span");
+                marker.className = "header-card-number-marker";
+                const markers = { disc: "●", square: "■", circle: "○", "empty-square": "□" };
+                marker.textContent = markers[card.numbering.type] || (card.numbering.type === "letters" ? String.fromCharCode(65 + ((card.numbering.value - 1) % 26)) + "." : String(card.numbering.value) + ".");
+                cell.append(marker);
+              }
+              content.addEventListener("input", () => {
+                cellData.text = content.innerText;
+                if (cellIndex === 0) card.text = cellData.text;
+                updateHeaderContentHeight();
+              });
+              cell.append(content);
+              grid.append(cell);
+            });
           }
+          element.append(grid);
           element.addEventListener("click", () => {
             if (selectedCardId === card.id) return;
             selectedCardId = card.id;
-            paper.querySelectorAll(".header-design-card").forEach((item) => item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
+            if (activeTool === "border") renderCards();
+            else paper.querySelectorAll(".header-design-card").forEach((item) => item.classList.toggle("is-selected", item.dataset.cardId === selectedCardId));
             renderToolPanel();
           });
           element.addEventListener("dragstart", (event) => {
@@ -1487,12 +1629,24 @@ export function startApplication(teacherRepository, updateService) {
           return;
         }
         if (action === "add") {
-          const id = "card-" + Date.now() + "-" + Math.random().toString(36).slice(2,7);
+          const id = "card-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
           const offset = Math.min(headerData.cards.length * 3, 30);
-          headerData.cards.push(normalizeStartHeader({cards:[{id, position:{x:offset,y:offset}}]}).cards[0]);
+          headerData.cards.push(normalizeStartHeader({ cards: [{ id, type: "shape", position: { x: offset, y: offset } }] }).cards[0]);
           selectedCardId = id;
-          activeTool = "";
-          renderCards(); renderToolPanel();
+          activeTool = "shape-options";
+          renderCards();
+          renderToolPanel();
+          return;
+        }
+        if (action === "insert-image") {
+          const id = "image-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
+          const offset = Math.min(headerData.cards.length * 3, 30);
+          headerData.cards.push(normalizeStartHeader({ cards: [{ id, type: "image", position: { x: offset, y: offset } }] }).cards[0]);
+          selectedCardId = id;
+          activeTool = "image-options";
+          renderCards();
+          renderToolPanel();
+          backgroundInput.click();
           return;
         }
         if (action === "remove") {
@@ -1500,7 +1654,22 @@ export function startApplication(teacherRepository, updateService) {
           headerData.cards = headerData.cards.filter((card) => card.id !== selectedCardId);
           selectedCardId = headerData.cards[0]?.id || null;
           activeTool = "";
-          renderCards(); renderToolPanel();
+          renderCards();
+          renderToolPanel();
+          return;
+        }
+        if (action === "split-horizontal" || action === "split-vertical") {
+          const card = selectedCard();
+          if (!card || card.type === "image") return;
+          const key = action === "split-horizontal" ? "rows" : "columns";
+          if (card.grid[key] >= 12) {
+            showToast("تم الوصول إلى الحد الأقصى لتقسيم الخلايا.", "warning");
+            return;
+          }
+          card.grid[key] += 1;
+          renderCards();
+          activeTool = "shape-options";
+          renderToolPanel();
           return;
         }
         if (action === "forward" || action === "backward") {
@@ -1514,13 +1683,65 @@ export function startApplication(teacherRepository, updateService) {
           }
           return;
         }
-        if (action === "choose-background-image" || action === "image") { backgroundInput.click(); return; }
-        if (["border","background","text","bold","align","layout","padding","margin"].includes(action)) {
+        if (["border", "background", "text", "image-options", "shape-options", "numbering", "align"].includes(action)) {
+          const card = selectedCard();
+          if (!card) {
+            showToast("حدد عنصراً أولاً.", "warning");
+            return;
+          }
+          if (action === "image-options" && card.type !== "image") {
+            showToast("حدد صورة لتحرير خصائصها.", "warning");
+            return;
+          }
+          if (action === "shape-options" && card.type === "image") {
+            showToast("حدد مربعاً لتحرير خصائصه.", "warning");
+            return;
+          }
           activeTool = activeTool === action ? "" : action;
+          renderCards();
           renderToolPanel();
         }
       }));
+      headerContent.addEventListener("click", (event) => {
+        const edge = event.target.closest(".header-card-edge");
+        if (!edge || activeTool !== "border") return;
+        const card = headerData.cards.find((item) => item.id === edge.dataset.cardId);
+        if (!card) return;
+        const key = edge.dataset.edgeKey;
+        const current = Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
+          ? Boolean(card.border.edges[key]) : card.border.enabled;
+        card.border.edges[key] = !current;
+        renderCards();
+        renderToolPanel();
+      });
       panel.addEventListener("click", (event) => {
+        const numberingButton = event.target.closest("[data-numbering-action]");
+        if (numberingButton) {
+          const card = selectedCard();
+          if (!card) return;
+          const action = numberingButton.dataset.numberingAction;
+          if (action === "end") card.numbering.active = false;
+          else {
+            card.numbering.active = true;
+            if (action === "start") card.numbering.value = 1;
+            if (action === "continue") {
+              const currentIndex = headerData.cards.indexOf(card);
+              const previous = headerData.cards.slice(0, currentIndex).reverse().find((item) => item.numbering?.active);
+              if (previous) {
+                card.numbering.type = previous.numbering.type;
+                card.numbering.value = previous.numbering.value + 1;
+              }
+            }
+          }
+          renderCards();
+          renderToolPanel();
+          return;
+        }
+        const actionButton = event.target.closest("[data-card-tool]");
+        if (actionButton?.dataset.cardTool === "replace-image") {
+          backgroundInput.click();
+          return;
+        }
         const colorButton = event.target.closest("[data-color-field]");
         if (colorButton) {
           void openColorPicker(colorButton.dataset.colorField);
@@ -1555,13 +1776,14 @@ export function startApplication(teacherRepository, updateService) {
         reader.onload = () => {
           const card = selectedCard();
           if (!card) return;
-          card.backgroundImageDataUrl = String(reader.result || "");
+          card.type = "image";
+          card.contentImageDataUrl = String(reader.result || "");
           renderCards();
-          activeTool = "background";
+          activeTool = "image-options";
           renderToolPanel();
           backgroundInput.value = "";
         };
-        reader.onerror = () => showToast("تعذر قراءة صورة الخلفية.", "error");
+        reader.onerror = () => showToast("تعذر قراءة الصورة.", "error");
         reader.readAsDataURL(file);
       });
       renderCards();
@@ -1633,7 +1855,7 @@ export function startApplication(teacherRepository, updateService) {
   }
 
   /* يقيس بطاقات كل قسم ثم يوزع وحدات الأسئلة الكاملة على صفحات الورقة. */
-  function renderTemplatePreview(template, onBack) {
+  async function renderTemplatePreview(template, onBack) {
     const paperSizes = {
       A3: { width: 297, height: 420, maxWidth: 1123 },
       A4: { width: 210, height: 297, maxWidth: 794 },
@@ -1670,6 +1892,20 @@ export function startApplication(teacherRepository, updateService) {
     const physicalHeightPx = paper.height * 96 / 25.4;
     const usableWidthMm = Math.max(1, paper.width - margins.left - margins.right);
     const pageScale = Math.min(1, Math.max(0.1, (frame.clientWidth || paper.maxWidth) / physicalWidthPx));
+    const imageCards = Object.values(sections).flatMap((section) => section.cards || []).filter((card) => card.type === "image" && card.contentImageDataUrl);
+    await Promise.all(imageCards.map((card) => new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        const widthMm = Math.min(card.layout.width || 60, usableWidthMm);
+        card.previewImageHeightMm = card.layout.heightMode === "fixed"
+          ? card.layout.height
+          : (image.naturalWidth > 0 ? widthMm * image.naturalHeight / image.naturalWidth : 20);
+        resolve();
+      };
+      image.onerror = resolve;
+      image.src = card.contentImageDataUrl;
+    })));
+    if (!pages.isConnected) return;
 
     /* يرسم البطاقات بقياسات المحرر ويعيد الارتفاع الفعلي للمحتوى بالمليمتر. */
     function renderCards(section, cardsData) {
@@ -1677,7 +1913,6 @@ export function startApplication(teacherRepository, updateService) {
       cards.forEach((card, index) => {
         const element = document.createElement("div");
         element.className = "preview-header-card";
-        element.textContent = card.text;
         element.style.position = card.position ? "absolute" : "relative";
         element.style.boxSizing = "border-box";
         element.style.flex = "0 0 auto";
@@ -1691,7 +1926,7 @@ export function startApplication(teacherRepository, updateService) {
         }
         element.style.backgroundSize = "cover";
         element.style.backgroundPosition = "center";
-        element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+        element.style.border = "none";
         element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
         element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((value)=>value+"mm").join(" ");
         element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((value)=>value+"mm").join(" ");
@@ -1703,20 +1938,84 @@ export function startApplication(teacherRepository, updateService) {
         element.style.color = colorWithOpacity(card.typography.color, card.typography.colorOpacity);
         element.style.fontSize = card.typography.fontSize + "px";
         element.style.fontWeight = card.typography.fontWeight;
+        element.style.fontFamily = card.typography.fontFamily;
+        element.style.lineHeight = String(card.typography.lineHeight);
+        element.style.letterSpacing = card.typography.letterSpacing + "px";
         element.style.direction = card.typography.direction;
         element.style.textAlign = card.typography.textAlign;
         element.style.wordSpacing = card.typography.wordSpacing;
         element.style.whiteSpace = "pre-wrap";
         element.style.overflowWrap = "anywhere";
-        if (card.contentImageDataUrl) {
+        const rows = Math.max(1, Number(card.grid?.rows) || 1);
+        const columns = Math.max(1, Number(card.grid?.columns) || 1);
+        const edgeOn = (key) => Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
+          ? Boolean(card.border.edges[key]) : card.border.enabled;
+        const grid = document.createElement("div");
+        grid.style.display = "grid";
+        grid.style.boxSizing = "border-box";
+        grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+        grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
+        grid.style.width = "100%";
+        grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : card.alignment.distribution === "content" ? "space-around" : "start";
+        const addCellBorders = (cell, row, column) => {
+          const sides = [["top", "h:" + row + ":" + column], ["right", "v:" + row + ":" + (column + 1)], ["bottom", "h:" + (row + 1) + ":" + column], ["left", "v:" + row + ":" + column]];
+          sides.forEach(([side, key]) => {
+            if (edgeOn(key) && card.border.width > 0) {
+              cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
+                card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
+            }
+          });
+        };
+        if (card.type === "image") {
+          const cell = document.createElement("div");
+          cell.style.boxSizing = "border-box";
+          cell.style.minWidth = "0";
+          addCellBorders(cell, 0, 0);
           const image = document.createElement("img");
           image.src = card.contentImageDataUrl;
           image.alt = "";
+          image.style.display = "block";
+          image.style.width = "100%";
           image.style.maxWidth = "100%";
-          image.style.height = "auto";
-          element.append(image);
+          image.style.height = card.layout.heightMode === "fixed" ? "100%" : "auto";
+          image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
+          image.style.opacity = String(card.imageOpacity / 100);
+          cell.append(image);
+          grid.append(cell);
+        } else {
+          const cellCount = rows * columns;
+          const cellData = Array.isArray(card.cells) && card.cells.length ? card.cells : [{ text: card.text || "" }];
+          for (let cellIndex = 0; cellIndex < cellCount; cellIndex += 1) {
+            const row = Math.floor(cellIndex / columns);
+            const column = cellIndex % columns;
+            const cell = document.createElement("div");
+            cell.style.position = "relative";
+            cell.style.display = "flex";
+            cell.style.flexDirection = "column";
+            cell.style.boxSizing = "border-box";
+            cell.style.minWidth = "0";
+            cell.style.minHeight = "18px";
+            addCellBorders(cell, row, column);
+            if (cellIndex === 0 && card.numbering.active) {
+              const marker = document.createElement("span");
+              const markers = { disc: "●", square: "■", circle: "○", "empty-square": "□" };
+              marker.textContent = markers[card.numbering.type] || (card.numbering.type === "letters" ? String.fromCharCode(65 + ((card.numbering.value - 1) % 26)) + "." : String(card.numbering.value) + ".");
+              marker.style.display = "inline-block";
+              marker.style.marginInlineEnd = "5px";
+              cell.append(marker);
+            }
+            const content = document.createElement("div");
+            content.style.boxSizing = "border-box";
+            content.style.minWidth = "0";
+            content.style.minHeight = "18px";
+            content.style.padding = "2px";
+            content.style.textAlign = card.alignment.horizontal;
+            content.textContent = cellData[cellIndex]?.text || "";
+            cell.append(content);
+            grid.append(cell);
+          }
         }
-        if (card.text) element.append(document.createTextNode(card.text));
+        element.append(grid);
         section.append(element);
       });
       const bottomMm = [...section.children].reduce((bottom, item) => {
