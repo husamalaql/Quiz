@@ -996,21 +996,20 @@ export function startApplication(teacherRepository, updateService) {
       const usableWidthMm = Math.max(0, paperWidthMm - pageMarginsMm.left - pageMarginsMm.right);
       const icons = {
         add: '<path d="M12 5v14M5 12h14"/>',
-        remove: '<path d="M5 12h14"/>',
-        border: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h18M3 16h18"/>',
-        background: '<circle cx="12" cy="12" r="8" fill="currentColor" stroke="none"/>',
         image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+        remove: '<path d="M5 12h14"/>',
+        border: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>',
+        background: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8"/>',
         text: '<path d="M4 5h16M12 5v14M8 19h8"/>',
-        layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
-        padding: '<rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1"/>',
-        margin: '<rect x="5" y="5" width="14" height="14" rx="1"/><path d="M2 6V2h4M18 2h4v4M22 18v4h-4M6 22H2v-4"/>',
+        numbering: '<path d="M4 6h2v5M4 11h3M4 15h3M4 19h3M11 7h9M11 12h9M11 17h9"/>',
         align: '<path d="M4 5h16M4 9h10M4 13h16M4 17h10M4 21h16"/>',
-        bold: '<path d="M7 4h7a4 4 0 0 1 0 8H7zM7 12h8a4 4 0 0 1 0 8H7z"/>',
-        forward: '<path d="M4 12h15M13 6l6 6-6 6"/><path d="M4 5v14"/>',
-        backward: '<path d="M20 12H5M11 6l-6 6 6 6"/><path d="M20 5v14"/>',
+        splitH: '<rect x="3" y="3" width="18" height="18"/><path d="M3 12h18"/>',
+        splitV: '<rect x="3" y="3" width="18" height="18"/><path d="M12 3v18"/>',
+        fit: '<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/>',
+        forward: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+        backward: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
         widthMode: '<path d="M4 7h16M4 17h16M7 4 4 7l3 3M17 14l3 3-3 3"/>',
         heightMode: '<path d="M7 4v16M17 4v16M4 7l3-3 3 3M14 17l3 3 3-3"/>',
-        fit: '<path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5"/><path d="M9 9 3 3M15 9l6-6M9 15l-6 6M15 15l6 6"/>',
         corners: '<rect x="3" y="3" width="18" height="18" rx="6"/>'
       };
       const iconButton = (action, title, path, extra = "") => '<button type="button" class="card-tool-icon ' + extra + '" data-card-tool="' + action + '" title="' + title + '" aria-label="' + title + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg></button>';
@@ -1027,43 +1026,40 @@ export function startApplication(teacherRepository, updateService) {
         </header>
         <nav class="card-designer-toolbar" aria-label="أدوات تحرير القسم">
           <div class="card-toolbar-groups">
-            <section class="card-toolbar-group" aria-label="إدارة البطاقات">
+            <section class="card-toolbar-group" aria-label="إدراج">
               <div class="card-toolbar-actions">
-                ${iconButton("add", "إضافة بطاقة", icons.add, "card-tool-primary")}
-                ${iconButton("remove", "حذف البطاقة المحددة", icons.remove)}
+                ${iconButton("insert-image", "إدراج صورة", icons.image, "card-tool-primary")}
+                ${iconButton("add", "إدراج مربع", icons.add)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="ترتيب البطاقات">
+            <section class="card-toolbar-group" aria-label="تحرير العنصر">
               <div class="card-toolbar-actions">
-                ${iconButton("forward", "رفع البطاقة", icons.forward)}
-                ${iconButton("backward", "خفض البطاقة", icons.backward)}
+                ${iconButton("remove", "حذف العنصر", icons.remove)}
+                ${iconButton("image-options", "خصائص الصورة", icons.fit)}
+                ${iconButton("shape-options", "خصائص المربع", icons.border)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="مظهر البطاقة">
+            <section class="card-toolbar-group" aria-label="الحدود والألوان">
               <div class="card-toolbar-actions">
-                ${iconButton("border", "إعدادات الإطار", icons.border)}
-                ${iconButton("background", "لون خلفية البطاقة", icons.background)}
-                ${iconButton("image", "اختيار صورة خلفية", icons.image)}
+                ${iconButton("border", "الحدود", icons.border)}
+                ${iconButton("background", "لون الخلفية", icons.background)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="تنسيق النص">
+            <section class="card-toolbar-group" aria-label="الخط">
               <div class="card-toolbar-actions">
-                ${iconButton("text", "تنسيق النص", icons.text)}
-                ${iconButton("bold", "سماكة الخط", icons.bold)}
-                ${iconButton("align", "اتجاه ومحاذاة النص", icons.align)}
+                ${iconButton("text", "تنسيق الخط", icons.text)}
+                ${iconButton("numbering", "الترقيم", icons.numbering)}
+                ${iconButton("align", "المحاذاة والتوزيع", icons.align)}
               </div>
             </section>
-            <section class="card-toolbar-group" aria-label="أبعاد البطاقة">
-              <div class="card-toolbar-actions">${iconButton("layout", "العرض والارتفاع", icons.layout)}</div>
+            <section class="card-toolbar-group" aria-label="تقسيم المربع">
+              <div class="card-toolbar-actions">
+                ${iconButton("split-horizontal", "تقسيم أفقي", icons.splitH)}
+                ${iconButton("split-vertical", "تقسيم عمودي", icons.splitV)}
+              </div>
             </section>
             <section class="card-toolbar-group" aria-label="عرض الورقة">
-              <div class="card-toolbar-actions">${iconButton("fit", "عرض الورقة كاملة", icons.fit)}</div>
-            </section>
-            <section class="card-toolbar-group" aria-label="المسافات">
-              <div class="card-toolbar-actions">
-                ${iconButton("padding", "المسافة الداخلية", icons.padding)}
-                ${iconButton("margin", "المسافة الخارجية", icons.margin)}
-              </div>
+              <div class="card-toolbar-actions">${iconButton("fit", "ملاءمة الورقة", icons.fit)}</div>
             </section>
           </div>
           <div class="card-tool-panel" id="card-tool-panel" hidden></div>
