@@ -98,6 +98,7 @@ export function startApplication(teacherRepository, updateService) {
   let checkingUpdate = false;
   let settingsBackListener = null;
   let settingsBackListenerToken = 0;
+  let activeTemplateActionsMenuCleanup = null;
 
   /* يزيل مستمع زر الرجوع عند مغادرة صفحة الإعدادات. */
   function clearPageBackListener() {
@@ -523,7 +524,7 @@ export function startApplication(teacherRepository, updateService) {
         details.className = "template-card-details";
         details.textContent = `حجم الورقة: ${template.paperSize}`;
         card.append(name, details);
-        card.addEventListener("click", () => openTemplateActions(template));
+        card.addEventListener("click", () => openTemplateActions(template, card));
         list.append(card);
       });
     } catch (error) {
@@ -533,50 +534,99 @@ export function startApplication(teacherRepository, updateService) {
     }
   }
 
-  /* يعرض إجراءات القالب المحدد وينفذ العملية التي يختارها المستخدم. */
-  async function openTemplateActions(template) {
-    const action = await showCustomDialog({
-      title: "إجراءات القالب",
-      message: template.name,
-      actions: [
-        { label: "تحرير", value: "edit", type: "info" },
-        { label: "تصدير", value: "export" },
-        { label: "استيراد", value: "import" },
-        { label: "حذف", value: "delete", type: "danger" }
-      ]
+  /* يغلق قائمة إجراءات القالب ويزيل مستمعاتها المؤقتة. */
+  function closeTemplateActionsMenu() {
+    if (activeTemplateActionsMenuCleanup) {
+      activeTemplateActionsMenuCleanup();
+      activeTemplateActionsMenuCleanup = null;
+    }
+  }
+
+  /* يعرض قائمة عائمة بجوار بطاقة القالب وينفذ الإجراء المختار. */
+  function openTemplateActions(template, anchor) {
+    closeTemplateActionsMenu();
+    const menu = document.createElement("div");
+    menu.className = "template-actions-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "إجراءات القالب");
+
+    const actions = [
+      { label: "تحرير", value: "edit" },
+      { label: "تصدير", value: "export" },
+      { label: "استيراد", value: "import" },
+      { label: "حذف", value: "delete", danger: true }
+    ];
+    actions.forEach((action) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "template-actions-item" + (action.danger ? " is-danger" : "");
+      button.textContent = action.label;
+      button.setAttribute("role", "menuitem");
+      button.addEventListener("click", () => {
+        closeTemplateActionsMenu();
+        if (action.value === "edit") {
+          renderTemplateEditor(template);
+        } else if (action.value === "export") {
+          exportTemplate(template);
+        } else if (action.value === "import") {
+          chooseTemplateImportFile(template);
+        } else if (action.value === "delete") {
+          confirmTemplateDeletion(template);
+        }
+      });
+      menu.append(button);
     });
 
-    if (action === "edit") {
-      renderTemplateEditor(template);
-      return;
+    document.body.append(menu);
+    const anchorRect = anchor.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const left = Math.max(8, Math.min(anchorRect.right - menuRect.width, window.innerWidth - menuRect.width - 8));
+    let top = anchorRect.bottom + 6;
+    if (top + menuRect.height > window.innerHeight - 8) {
+      top = anchorRect.top - menuRect.height - 6;
     }
-    if (action === "export") {
-      await exportTemplate(template);
-      return;
-    }
-    if (action === "import") {
-      chooseTemplateImportFile(template);
-      return;
-    }
-    if (action === "delete") {
-      const confirmation = await showCustomDialog({
-        title: "تأكيد حذف القالب",
-        message: "هل تريد حذف القالب «" + template.name + "»؟ لا يمكن التراجع عن هذا الإجراء.",
-        type: "warning",
-        actions: [
-          { label: "حذف القالب", value: "confirm", type: "danger" },
-          { label: "إلغاء", value: "cancel" }
-        ]
-      });
-      if (confirmation !== "confirm") return;
-      try {
-        await teacherRepository.deleteTemplate(template.id);
-        showToast("تم حذف القالب.", "success");
-        await renderTemplateLibrary();
-      } catch (error) {
-        console.error("Could not delete template:", error);
-        showToast("تعذر حذف القالب.", "error");
-      }
+    menu.style.left = Math.max(8, left) + "px";
+    menu.style.top = Math.max(8, top) + "px";
+
+    const onOutsidePointer = (event) => {
+      if (!menu.contains(event.target) && !anchor.contains(event.target)) closeTemplateActionsMenu();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") closeTemplateActionsMenu();
+    };
+    const onViewportChange = () => closeTemplateActionsMenu();
+    document.addEventListener("pointerdown", onOutsidePointer, true);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+    activeTemplateActionsMenuCleanup = () => {
+      menu.remove();
+      document.removeEventListener("pointerdown", onOutsidePointer, true);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }
+
+  /* يطلب تأكيد الحذف ثم يحذف القالب ويعيد تحميل القائمة. */
+  async function confirmTemplateDeletion(template) {
+    const confirmation = await showCustomDialog({
+      title: "تأكيد حذف القالب",
+      message: "هل تريد حذف القالب «" + template.name + "»؟ لا يمكن التراجع عن هذا الإجراء.",
+      type: "warning",
+      actions: [
+        { label: "حذف القالب", value: "confirm", type: "danger" },
+        { label: "إلغاء", value: "cancel" }
+      ]
+    });
+    if (confirmation !== "confirm") return;
+    try {
+      await teacherRepository.deleteTemplate(template.id);
+      showToast("تم حذف القالب.", "success");
+      await renderTemplateLibrary();
+    } catch (error) {
+      console.error("Could not delete template:", error);
+      showToast("تعذر حذف القالب.", "error");
     }
   }
 
