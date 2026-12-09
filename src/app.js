@@ -1439,15 +1439,20 @@ export function startApplication(teacherRepository, updateService) {
           groups.push({ top: entry.top, bottom, entries: [entry], index: entry.index });
         }
       });
-      const blocks = groups.map((group) => ({
-        elements: group.entries.map(({ element }) => ({ ...element, y: Math.max(0, element.y - group.top) })),
-        height: Math.max(0, group.bottom - group.top),
-        index: group.index
-      }));
+      const blocks = groups.map((group, index) => {
+        const nextTop = groups[index + 1]?.top ?? group.bottom;
+        const blockHeight = Math.max(group.bottom, nextTop) - group.top;
+        return {
+          elements: group.entries.map(({ element }) => ({ ...element, y: Math.max(0, element.y - group.top) })),
+          height: blockHeight,
+          minHeight: blockHeight,
+          index: group.index
+        };
+      });
       blocks.sort((a, b) => a.index - b.index);
       if (blocks.length) {
         blocks[0].height = Math.max(30, blocks[0].height);
-        blocks[0].minHeight = 30;
+        blocks[0].minHeight = blocks[0].height;
       }
       return blocks;
     }
