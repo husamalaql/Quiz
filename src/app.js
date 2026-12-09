@@ -10,96 +10,42 @@ import { isBiometricAvailable, authenticateWithBiometrics } from "./platform/bio
 const BIOMETRIC_USERNAME_KEY = "quiz.biometric.username";
 const PASSWORD_TYPES = ["text", "numeric-4", "numeric-6"];
 
-/* يحول اللون السداسي ودرجة الشفافية إلى قيمة RGBA لعرضها في البطاقة. */
-function colorWithOpacity(color, opacity = 100) {
-  const match = /^#([0-9a-f]{6})$/i.exec(String(color || ""));
-  if (!match) return color || "transparent";
-  const value = match[1];
-  const alpha = Math.max(0, Math.min(100, Number(opacity))) / 100;
-  return "rgba(" + parseInt(value.slice(0, 2), 16) + ", " + parseInt(value.slice(2, 4), 16) + ", " + parseInt(value.slice(4, 6), 16) + ", " + alpha + ")";
-}
-
-/* يحول بيانات الترويسة القديمة إلى بطاقات مستقلة ويحافظ على محتواها وتنسيقاتها. */
+/* يوحد عناصر القسم الجديدة مع تحويل بيانات البطاقات القديمة إلى عناصر بسيطة. */
 function normalizeStartHeader(source) {
   const value = source && typeof source === "object" ? source : {};
-  const legacyCards = (value.columns || []).flatMap((column) => (column.rows || []).map((cell) => ({
-    text: String(cell.text || ""),
-    contentImageDataUrl: cell.type === "image" ? String(cell.imageDataUrl || "") : "",
-    backgroundColor: cell.textStyle?.backgroundColor || "#ffffff",
-    backgroundImageDataUrl: "",
-    border: {
-      enabled: cell.border?.enabled !== false,
-      color: cell.border?.color || "#9aa8ba",
-      width: [1, 2, 3, 4].includes(Number(cell.border?.width)) ? Number(cell.border.width) : 1,
-      style: ["solid", "dashed", "dotted", "double"].includes(cell.border?.style) ? cell.border.style : "solid"
-    },
-    typography: {
-      fontSize: Math.max(6, Math.min(96, Number(cell.typography?.fontSize) || 14)),
-      fontWeight: ["400", "500", "600", "700", "800"].includes(String(cell.typography?.fontWeight)) ? String(cell.typography.fontWeight) : (cell.textStyle?.bold ? "700" : "400"),
-      direction: cell.textStyle?.direction === "ltr" ? "ltr" : "rtl",
-      color: /^#[0-9a-f]{6}$/i.test(cell.textStyle?.color || "") ? cell.textStyle.color : "#202b3c",
-      textAlign: ["right", "center", "left", "justify"].includes(cell.textStyle?.textAlign) ? cell.textStyle.textAlign : "right",
-      wordSpacing: "normal"
-    },
-    layout: { widthMode: "auto", width: 60, heightMode: "auto", height: 20 },
-    padding: { top: 6, right: 6, bottom: 6, left: 6 },
-    margin: { top: 2, right: 2, bottom: 2, left: 2 }
-  })));
-  const sourceCards = Array.isArray(value.cards) ? value.cards : legacyCards;
-  const cards = sourceCards.map((card, index) => ({
-    id: String(card.id || "card-" + (index + 1)),
-    type: card.type === "image" || (!card.type && card.contentImageDataUrl) ? "image" : "shape",
-    text: String(card.text || ""),
-    cells: Array.isArray(card.cells) && card.cells.length ? card.cells.map((cell) => ({ text: String(cell?.text || "") })) : [{ text: String(card.text || "") }],
-    grid: { rows: Math.max(1, Math.min(12, Number(card.grid?.rows) || 1)), columns: Math.max(1, Math.min(12, Number(card.grid?.columns) || 1)) },
-    contentImageDataUrl: String(card.contentImageDataUrl || ""),
-    imageFit: ["cover", "contain", "fill", "scale-down"].includes(card.imageFit) ? card.imageFit : "contain",
-    imageOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.imageOpacity)) ? Number(card.imageOpacity) : 100)),
-    backgroundColor: card.backgroundColor === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff"),
-    backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
-    backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
-    border: {
-      enabled: card.border?.enabled !== false,
-      color: card.border?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba"),
-      width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
-      opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
-      style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid",
-      edges: card.border?.edges && typeof card.border.edges === "object" ? { ...card.border.edges } : {}
-    },
-    cornerDirection: ["all", "top", "bottom", "right", "left"].includes(card.cornerDirection) ? card.cornerDirection : "all",
-    cornerRadiusValue: Math.max(0, Math.min(100, Number(card.cornerRadiusValue ?? card.cornerRadii?.topLeft) || 0)),
-    cornerRadii: Object.fromEntries(["topLeft", "topRight", "bottomRight", "bottomLeft"].map((corner) => [
-      corner, Math.max(0, Math.min(100, Number.isFinite(Number(card.cornerRadii?.[corner]))
-        ? Number(card.cornerRadii[corner])
-        : (Number.isFinite(Number(card.cornerRadius)) ? Number(card.cornerRadius) : 0)))
-    ])),
-    typography: {
-      fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
-      fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
-      direction: card.typography?.direction === "ltr" ? "ltr" : "rtl",
-      color: card.typography?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c"),
-      colorOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.typography?.colorOpacity)) ? Number(card.typography.colorOpacity) : 100)),
-      fontFamily: String(card.typography?.fontFamily || "Arial"),
-      lineHeight: Math.max(0.8, Math.min(3, Number(card.typography?.lineHeight) || 1.4)),
-      letterSpacing: Math.max(-2, Math.min(20, Number(card.typography?.letterSpacing) || 0)),
-      textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
-      wordSpacing: ["normal", "0.15em", "0.25em", "0.5em", "1em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
-    },
-    numbering: { active: Boolean(card.numbering?.active), type: ["letters", "numbers", "disc", "square", "circle", "empty-square"].includes(card.numbering?.type) ? card.numbering.type : "numbers", value: Math.max(1, Number(card.numbering?.value) || 1) },
-    alignment: { horizontal: ["right", "center", "left"].includes(card.alignment?.horizontal) ? card.alignment.horizontal : "right", vertical: ["top", "center", "bottom"].includes(card.alignment?.vertical) ? card.alignment.vertical : "top", distribution: ["height", "content", "first-last"].includes(card.alignment?.distribution) ? card.alignment.distribution : "content" },
-    layout: {
-      widthMode: card.layout?.widthMode === "fixed" || (card.type === "image" && !card.layout?.widthMode) ? "fixed" : "auto",
-      width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
-      heightMode: card.layout?.heightMode === "fixed" ? "fixed" : "auto",
-      height: Math.max(5, Math.min(300, Number(card.layout?.height) || 20))
-    },
-    position: card.position && Number.isFinite(Number(card.position.x)) && Number.isFinite(Number(card.position.y))
-      ? { x: Math.max(0, Math.min(297, Number(card.position.x))), y: Math.max(0, Math.min(420, Number(card.position.y))) }
-      : null,
-    padding: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.padding?.[side]) || 0))])),
-    margin: Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [side, Math.max(0, Math.min(100, Number(card.margin?.[side]) || 0))]))
-  }));
-  return { cards };
+  const legacyElements = Array.isArray(value.cards) ? value.cards.map((card, index) => {
+    const isImage = card.type === "image" || Boolean(card.contentImageDataUrl);
+    const text = Array.isArray(card.cells)
+      ? card.cells.map((cell) => String(cell?.text || "")).filter(Boolean).join("\n")
+      : String(card.text || "");
+    return {
+      id: String(card.id || "legacy-" + (index + 1)),
+      type: isImage ? "image" : "text",
+      text,
+      imageDataUrl: String(card.contentImageDataUrl || ""),
+      x: Math.max(0, Number(card.position?.x) || 0),
+      y: Math.max(0, Number(card.position?.y) || index * 10),
+      width: Math.max(5, Math.min(297, Number(card.layout?.width) || (isImage ? 40 : 60))),
+      height: Math.max(5, Math.min(420, Number(card.layout?.height) || (isImage ? 25 : 10))),
+      thickness: 1
+    };
+  }) : [];
+  const sourceElements = Array.isArray(value.elements) ? value.elements : legacyElements;
+  const elements = sourceElements.map((element, index) => {
+    const type = ["image", "text", "line"].includes(element?.type) ? element.type : "text";
+    return {
+      id: String(element?.id || "element-" + (index + 1)),
+      type,
+      text: String(element?.text || ""),
+      imageDataUrl: String(element?.imageDataUrl || element?.contentImageDataUrl || ""),
+      x: Math.max(0, Math.min(297, Number(element?.x ?? element?.position?.x) || 0)),
+      y: Math.max(0, Math.min(420, Number(element?.y ?? element?.position?.y) || 0)),
+      width: Math.max(1, Math.min(297, Number(element?.width ?? element?.layout?.width) || (type === "image" ? 40 : 60))),
+      height: Math.max(1, Math.min(420, Number(element?.height ?? element?.layout?.height) || (type === "image" ? 25 : 10))),
+      thickness: Math.max(0.25, Math.min(20, Number(element?.thickness) || 1))
+    };
+  });
+  return { elements };
 }
 
 /* يدير تسجيل الدخول ولوحة التحكم والإعدادات ويربطها بخدمات المصادقة والتحديث. */
