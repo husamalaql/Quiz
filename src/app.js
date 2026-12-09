@@ -1731,7 +1731,7 @@ export function startApplication(teacherRepository, updateService) {
     /* يقيس البطاقة منفردة حتى يمكن نقل السؤال كوحدة دون قصه بين صفحتين. */
     function measureCard(card) {
       const host = document.createElement("section");
-      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:block;visibility:hidden;";
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;visibility:hidden;";
       const measuredCard = { ...card, position: card.position ? { ...card.position, y: 0 } : null };
       host.style.position = "fixed";
       document.body.append(host);
@@ -1743,7 +1743,7 @@ export function startApplication(teacherRepository, updateService) {
     /* يجمع البطاقات المتداخلة رأسياً في وحدة واحدة ويحافظ على مواضعها النسبية. */
     function createQuestionBlocks() {
       const cards = sections.questions.cards || [];
-      if (!cards.length) return [{ cards: [], height: 30 }];
+      if (!cards.length) return [{ cards: [], height: 30, minHeight: 30, index: 0 }];
       const entries = cards.map((card, index) => ({
         card, index,
         top: card.position ? card.position.y : null,
@@ -1772,7 +1772,7 @@ export function startApplication(teacherRepository, updateService) {
         blocks.push({ cards: [entry.card], height: entry.height, index: entry.index });
       });
       blocks.sort((a, b) => a.index - b.index);
-      if (blocks.length) blocks[0].height = Math.max(30, blocks[0].height);
+      if (blocks.length) { blocks[0].height = Math.max(30, blocks[0].height); blocks[0].minHeight = 30; }
       return blocks;
     }
 
@@ -1788,6 +1788,10 @@ export function startApplication(teacherRepository, updateService) {
       section.style.marginInline = "auto";
       section.style.minHeight = minHeight + "mm";
       section.style.overflow = "visible";
+      section.style.display = "flex";
+      section.style.alignItems = "flex-start";
+      section.style.alignContent = "flex-start";
+      section.style.flexWrap = "wrap";
       if (edgeMargin) section.style[ name === "start" || name === "continuation-second" ? "marginTop" : "marginBottom" ] = edgeMargin + "mm";
       if (alignBottom) {
         section.style.display = "flex";
@@ -1830,7 +1834,11 @@ export function startApplication(teacherRepository, updateService) {
         questionSection.style.flex = "0 0 auto";
         questionSection.style.width = usableWidthMm + "mm";
         questionSection.style.marginInline = "auto";
-        questionSection.style.minHeight = (pageNumber === 1 && index === 0 ? 30 : 0) + "mm";
+        questionSection.style.minHeight = (block.minHeight || 0) + "mm";
+        questionSection.style.display = "flex";
+        questionSection.style.alignItems = "flex-start";
+        questionSection.style.alignContent = "flex-start";
+        questionSection.style.flexWrap = "wrap";
         questionSection.style.overflow = "visible";
         renderCards(questionSection, { cards: block.cards });
         sheet.append(questionSection);
@@ -1894,7 +1902,7 @@ export function startApplication(teacherRepository, updateService) {
     /* يقيس ارتفاع الترويسة بعد تطبيق عرض الورقة نفسه المستخدم في المعاينة. */
     function measureCardSection(cardsData, minHeight) {
       const host = document.createElement("section");
-      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:block;visibility:hidden;min-height:" + minHeight + "mm;";
+      host.style.cssText = "position:fixed;left:-10000px;top:0;width:" + usableWidthMm + "mm;display:flex;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;visibility:hidden;min-height:" + minHeight + "mm;";
       document.body.append(host);
       const height = renderCards(host, cardsData);
       host.remove();
