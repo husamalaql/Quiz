@@ -55,7 +55,7 @@ function normalizeStartHeader(source) {
     backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
     border: {
       enabled: card.border?.enabled !== false,
-      color: /^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba",
+      color: card.border?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba"),
       width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
       opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
       style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
@@ -1010,7 +1010,10 @@ export function startApplication(teacherRepository, updateService) {
         backward: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
         widthMode: '<path d="M4 7h16M4 17h16M7 4 4 7l3 3M17 14l3 3-3 3"/>',
         heightMode: '<path d="M7 4v16M17 4v16M4 7l3-3 3 3M14 17l3 3 3-3"/>',
-        corners: '<rect x="3" y="3" width="18" height="18" rx="6"/>'
+        corners: '<rect x="3" y="3" width="18" height="18" rx="6"/>',
+        startNumber: '<path d="M5 5h14M5 12h14M5 19h14"/><path d="m8 3-3 2 3 2"/>',
+        continueNumber: '<path d="M4 6h10M4 12h10M4 18h10M18 4v8m-3-3 3 3 3-3"/>',
+        endNumber: '<path d="M5 5h14M5 12h14M5 19h14"/><path d="m16 9 4 3-4 3"/>'
       };
       const iconButton = (action, title, path, extra = "") => '<button type="button" class="card-tool-icon ' + extra + '" data-card-tool="' + action + '" title="' + title + '" aria-label="' + title + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + path + '</svg></button>';
       app.className = "template-start-header-page";
@@ -1208,7 +1211,9 @@ export function startApplication(teacherRepository, updateService) {
             field("grid.columns", "عدد الأعمدة", "number", card.grid.columns, { min: 1, max: 12 }) +
             field("cornerRadii.topLeft", "تدوير الزوايا", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }),
           numbering: '<span class="card-numbering-current">' + (card.numbering.active ? "الترقيم الحالي: " + card.numbering.type + " - " + card.numbering.value : "لا يوجد ترقيم نشط") + '</span>' +
-            '<div class="card-numbering-actions"><button type="button" class="card-panel-action" data-numbering-action="continue">متابعة الترقيم</button><button type="button" class="card-panel-action" data-numbering-action="end">إنهاء الترقيم</button><button type="button" class="card-panel-action" data-numbering-action="start">بدء ترقيم</button></div>' +
+            '<div class="card-numbering-actions">' +
+            ['continue','end','start'].map((action) => '<button type="button" class="card-tool-icon" data-numbering-action="' + action + '" title="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '" aria-label="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ({continue:icons.continueNumber,end:icons.endNumber,start:icons.startNumber})[action] + '</svg></button>').join('') +
+            '</div>' +
             field("numbering.type", "نمط الترقيم", "select", card.numbering.type, { items: [["letters","حروف"],["numbers","أرقام"],["disc","●"],["square","■"],["circle","○"],["empty-square","□"]] }) +
             field("numbering.value", "رقم البداية", "number", card.numbering.value, { min: 1, max: 9999 }),
           align: field("alignment.horizontal", "المحاذاة الأفقية", "select", card.alignment.horizontal, { items: [["right","يمين"],["center","توسيط"],["left","يسار"]] }) +
@@ -1450,6 +1455,26 @@ export function startApplication(teacherRepository, updateService) {
           grid.style.minHeight = card.layout.heightMode === "fixed" ? "100%" : "0";
           grid.style.alignContent = card.alignment.distribution === "height" || card.alignment.distribution === "first-last" ? "space-between" : "start";
           if (card.type === "image") {
+            const cell = document.createElement("div");
+            cell.className = "header-card-grid-cell";
+            cell.style.display = "flex";
+            cell.style.flexDirection = "column";
+            const edgeSides = [["top","h:0:0"],["right","v:0:1"],["bottom","h:1:0"],["left","v:0:0"]];
+            edgeSides.forEach(([side, key]) => {
+              if (edgeOn(key) && card.border.width > 0) {
+                cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
+                  card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
+              }
+              const edge = document.createElement("button");
+              edge.type = "button";
+              edge.className = "header-card-edge header-card-edge-" + side + (edgeOn(key) ? " is-on" : "");
+              edge.dataset.edgeKey = key;
+              edge.dataset.cardId = card.id;
+              edge.title = "تبديل الحد";
+              edge.setAttribute("aria-label", "تبديل الحد " + side);
+              edge.hidden = activeTool !== "border";
+              cell.append(edge);
+            });
             const image = document.createElement("img");
             image.className = "header-design-card-content-image is-inserted-image";
             image.src = card.contentImageDataUrl;
@@ -1463,7 +1488,8 @@ export function startApplication(teacherRepository, updateService) {
               image.alt = "لم يتم اختيار صورة";
               image.style.minHeight = "28px";
             }
-            grid.append(image);
+            cell.append(image);
+            grid.append(cell);
           } else {
             const cellCount = rows * columns;
             while (card.cells.length < cellCount) card.cells.push({ text: "" });
@@ -1473,6 +1499,8 @@ export function startApplication(teacherRepository, updateService) {
               const column = cellIndex % columns;
               const cell = document.createElement("div");
               cell.className = "header-card-grid-cell";
+              cell.style.display = "flex";
+              cell.style.flexDirection = "column";
               cell.dataset.cellIndex = String(cellIndex);
               const sides = [
                 ["top", "h:" + row + ":" + column],
