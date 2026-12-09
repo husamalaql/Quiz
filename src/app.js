@@ -1672,7 +1672,7 @@ export function startApplication(teacherRepository, updateService) {
       sheet.style.height = physicalHeightPx + "px";
       sheet.style.transform = "scale(" + pageScale + ")";
       sheet.style.transformOrigin = "top left";
-      sheet.style.padding = margins.top + "mm " + margins.right + "mm " + margins.bottom + "mm " + margins.left + "mm";
+      sheet.style.padding = "0";
       sheet.style.display = "flex";
       sheet.style.flexDirection = "column";
       sheet.style.boxSizing = "border-box";
@@ -1686,6 +1686,7 @@ export function startApplication(teacherRepository, updateService) {
         section.style.boxSizing = "border-box";
         section.style.flex = "0 0 auto";
         section.style.width = usableWidthMm + "mm";
+        section.style.marginInline = "auto";
         section.style.minHeight = minHeight + "mm";
         section.style.overflow = "visible";
         return section;
@@ -1693,11 +1694,13 @@ export function startApplication(teacherRepository, updateService) {
 
       if (pageNumber === 1) {
         const startSection = makeSection("start");
+        startSection.style.marginTop = margins.top + "mm";
         renderCards(startSection, sections.start);
         const questionSection = makeSection("questions");
         questionSection.style.flex = "1 1 auto";
         renderCards(questionSection, sections.questions);
         const continuationSection = makeSection("continuation-first");
+        continuationSection.style.marginBottom = margins.bottom + "mm";
         continuationSection.style.display = "flex";
         continuationSection.style.flexDirection = "column";
         continuationSection.style.justifyContent = "flex-end";
@@ -1705,11 +1708,13 @@ export function startApplication(teacherRepository, updateService) {
         sheet.append(startSection, questionSection, continuationSection);
       } else {
         const continuationSection = makeSection("continuation-second");
+        continuationSection.style.marginTop = margins.top + "mm";
         renderCards(continuationSection, sections.continuationSecond);
         const questionSection = makeSection("questions");
         questionSection.style.flex = "1 1 auto";
         renderCards(questionSection, sections.questions);
         const endSection = makeSection("end");
+        endSection.style.marginBottom = margins.bottom + "mm";
         endSection.style.display = "flex";
         endSection.style.flexDirection = "column";
         endSection.style.justifyContent = "flex-end";
