@@ -365,17 +365,21 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .template-preview-section-continuation-first, .template-preview-section-continuation-second { border-top: 1px dashed #b9c7da; border-bottom: 1px dashed #b9c7da; }
 
 
-/* يرتب محرري ترويسة يتبع كمنطقتين مستقلتين، لكل منهما ورقة وأدوات تحرير خاصة. */
+/* يعرض منطقتي يتبع كقصاصتين ورقيتين، مع شريط أدوات واحد يخدم آخر منطقة تم النقر عليها. */
 .template-continuation-editors-page { display:flex; flex-direction:column; box-sizing:border-box; width:100%; min-height:100dvh; background:#eef1f6; }
 .continuation-editors-topbar { flex:0 0 auto; }
-.template-continuation-editors { display:flex; flex:1 1 auto; flex-direction:column; gap:16px; min-height:0; padding:12px 8px 22px; overflow-y:auto; }
-.template-continuation-editor { flex:0 0 auto; min-width:0; overflow:hidden; background:#fff; border:1px solid #d4dce8; border-radius:10px; box-shadow:0 2px 8px rgb(24 39 75 / 8%); }
-.template-continuation-editor .template-start-header-page { height:auto; min-height:0; overflow:visible; background:#fff; }
-.template-continuation-editor .start-header-topbar { display:none; }
-.template-continuation-editor .continuation-editor-caption { padding:9px 12px; color:#34435a; background:#f5f7fa; border-bottom:1px solid #dce3ec; font-size:13px; font-weight:800; }
-.template-continuation-editor .card-designer-workspace { box-sizing:border-box; height:min(62vh,680px); min-height:340px; flex:0 0 auto; padding:8px; }
-.template-continuation-editor .card-designer-paper-scroll { min-height:0; }
+.continuation-shared-toolbar { flex:0 0 auto; min-width:0; }
+.continuation-shared-toolbar:empty { display:none; }
+.template-continuation-editors { display:flex; flex:1 1 auto; flex-direction:column; align-items:center; gap:18px; min-height:0; padding:12px 8px 22px; overflow-y:auto; }
+.template-continuation-editor { display:flex; flex:0 0 auto; justify-content:center; width:100%; min-width:0; overflow:visible; background:transparent; border:0; border-radius:0; box-shadow:none; }
+.template-continuation-editor .continuation-editor-instance { width:100%; min-width:0; }
+.template-continuation-editor .template-start-header-page { display:flex; flex-direction:column; width:100%; height:auto; min-height:0; overflow:visible; background:transparent; }
+.template-continuation-editor .start-header-topbar,
+.template-continuation-editor .card-designer-toolbar { display:none; }
+.template-continuation-editor .card-designer-workspace { box-sizing:border-box; width:100%; height:auto; min-height:0; flex:0 0 auto; padding:0; overflow:visible; }
+.template-continuation-editor .card-designer-paper-scroll { width:100%; height:auto; min-height:0; padding:0; overflow:visible; }
+.template-continuation-editor .card-designer-paper-stage { margin-inline:auto; }
+.template-continuation-editor.is-active-paper .card-designer-paper { outline:2px solid #3974d6; outline-offset:2px; }
 @media (max-width:680px) {
-  .template-continuation-editors { gap:12px; padding:9px 6px 18px; }
-  .template-continuation-editor .card-designer-workspace { height:58vh; min-height:320px; }
+  .template-continuation-editors { gap:16px; padding:10px 6px 18px; }
 }
