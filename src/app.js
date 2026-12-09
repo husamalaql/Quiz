@@ -1324,7 +1324,10 @@ export function startApplication(teacherRepository, updateService) {
         const key = parts[parts.length - 1];
         let value = input.type === "number" ? Number(input.value) : input.value;
         if (input.type === "number" && !Number.isFinite(value)) return;
+        if (input.dataset.cardField === "numbering.active") value = value === "1";
         if (parts[0] === "cornerRadii") value = Math.max(0, Math.min(100, value));
+        if (parts[0] === "grid") value = Math.max(1, Math.min(12, Math.round(value)));
+        if (parts[0] === "layout") value = Math.max(1, Math.min(300, value));
         target[key] = value;
         if (parts[0] === "layout") {
           const maxCardWidthMm = Math.max(1, usableWidthMm - card.margin.left - card.margin.right);
@@ -1409,7 +1412,7 @@ export function startApplication(teacherRepository, updateService) {
           element.append(moveHandle);
           element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
           if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
-          element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
+          element.style.border = "none";
           element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
           element.style.zIndex = String(index + 1);
           if (card.position) {
@@ -1430,26 +1433,79 @@ export function startApplication(teacherRepository, updateService) {
           element.style.direction = card.typography.direction;
           element.style.textAlign = card.typography.textAlign;
           element.style.wordSpacing = card.typography.wordSpacing;
-          const content = document.createElement("div");
-          content.className = "header-design-card-content";
-          content.contentEditable = "true";
-          content.setAttribute("role","textbox");
-          content.setAttribute("aria-multiline","true");
-          content.setAttribute("data-placeholder","اكتب محتوى البطاقة");
-          content.textContent = card.text;
-          content.addEventListener("input", () => {
-            card.text = content.innerText;
-            updateHeaderContentHeight();
-          });
-          element.append(content);
-          if (card.contentImageDataUrl) {
+          const rows = Math.max(1, Number(card.grid?.rows) || 1);
+          const columns = Math.max(1, Number(card.grid?.columns) || 1);
+          const edgeOn = (key) => Object.prototype.hasOwnProperty.call(card.border.edges || {}, key)
+            ? Boolean(card.border.edges[key]) : card.border.enabled;
+          const grid = document.createElement("div");
+          grid.className = "header-card-grid";
+          grid.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+          grid.style.gridTemplateRows = "repeat(" + rows + ", minmax(18px, auto))";
+          grid.style.width = "100%";
+          grid.style.minHeight = card.layout.heightMode === "fixed" ? "100%" : "0";
+          if (card.type === "image") {
             const image = document.createElement("img");
-            image.className = "header-design-card-content-image";
+            image.className = "header-design-card-content-image is-inserted-image";
             image.src = card.contentImageDataUrl;
-            image.alt = "";
-            image.addEventListener("load", updateHeaderContentHeight, { once: true });
-            element.append(image);
+            image.alt = "صورة مضافة إلى القالب";
+            image.style.width = "100%";
+            image.style.height = "100%";
+            image.style.maxWidth = "100%";
+            image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
+            image.style.opacity = String(card.imageOpacity / 100);
+            if (!card.contentImageDataUrl) {
+              image.alt = "لم يتم اختيار صورة";
+              image.style.minHeight = "28px";
+            }
+            grid.append(image);
+          } else {
+            const cellCount = rows * columns;
+            while (card.cells.length < cellCount) card.cells.push({ text: "" });
+            card.cells = card.cells.slice(0, cellCount);
+            card.cells.forEach((cellData, cellIndex) => {
+              const row = Math.floor(cellIndex / columns);
+              const column = cellIndex % columns;
+              const cell = document.createElement("div");
+              cell.className = "header-card-grid-cell";
+              cell.dataset.cellIndex = String(cellIndex);
+              const sides = [
+                ["top", "h:" + row + ":" + column],
+                ["right", "v:" + row + ":" + (column + 1)],
+                ["bottom", "h:" + (row + 1) + ":" + column],
+                ["left", "v:" + row + ":" + column]
+              ];
+              sides.forEach(([side, key]) => {
+                if (edgeOn(key) && card.border.width > 0) {
+                  cell.style["border" + side[0].toUpperCase() + side.slice(1)] =
+                    card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity);
+                }
+                const edge = document.createElement("button");
+                edge.type = "button";
+                edge.className = "header-card-edge header-card-edge-" + side + (edgeOn(key) ? " is-on" : "");
+                edge.dataset.edgeKey = key;
+                edge.dataset.cardId = card.id;
+                edge.title = "تبديل الحد";
+                edge.setAttribute("aria-label", "تبديل الحد " + side);
+                edge.hidden = activeTool !== "border";
+                cell.append(edge);
+              });
+              const content = document.createElement("div");
+              content.className = "header-design-card-content";
+              content.contentEditable = "true";
+              content.setAttribute("role", "textbox");
+              content.setAttribute("aria-multiline", "true");
+              content.setAttribute("data-placeholder", "اكتب محتوى الخلية");
+              content.textContent = cellData.text;
+              content.addEventListener("input", () => {
+                cellData.text = content.innerText;
+                if (cellIndex === 0) card.text = cellData.text;
+                updateHeaderContentHeight();
+              });
+              cell.append(content);
+              grid.append(cell);
+            });
           }
+          element.append(grid);
           element.addEventListener("click", () => {
             if (selectedCardId === card.id) return;
             selectedCardId = card.id;
