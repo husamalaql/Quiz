@@ -1655,7 +1655,7 @@ export function startApplication(teacherRepository, updateService) {
       <header class="settings-toolbar">
         <span aria-hidden="true"></span><h1>معاينة الورقة</h1>
         <button class="dashboard-toolbar-button" id="template-preview-back" type="button" aria-label="العودة" title="العودة">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
         </button>
       </header>
       <main class="template-preview-content">
@@ -1848,6 +1848,10 @@ export function startApplication(teacherRepository, updateService) {
         sheet.append(questionSection);
         renderCards(questionSection, { cards: block.cards });
       });
+      const bottomSpacer = document.createElement("div");
+      bottomSpacer.style.flex = "1 1 auto";
+      bottomSpacer.style.minHeight = "0";
+      sheet.append(bottomSpacer);
       if (pageNumber === pageCount) {
         const endSection = makeSection("end", sections.end, 10, margins.bottom, true);
         sheet.append(endSection);
