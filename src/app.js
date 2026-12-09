@@ -1117,7 +1117,9 @@ export function startApplication(teacherRepository, updateService) {
             event.stopPropagation();
             if (selectedElementId === element.id) return;
             selectedElementId = element.id;
-            renderElements();
+            headerContent.querySelectorAll(".section-element").forEach((item) => {
+              item.classList.toggle("is-selected", item.dataset.elementId === selectedElementId);
+            });
             renderSelectionToolbar();
           });
           headerContent.append(node);
