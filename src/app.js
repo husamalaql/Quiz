@@ -1091,7 +1091,7 @@ export function startApplication(teacherRepository, updateService) {
               image.style.display = "block";
               image.style.width = "100%";
               image.style.height = "100%";
-              image.style.objectFit = "fill";
+              image.style.objectFit = "contain";
               node.append(image);
             }
           } else if (element.type === "text") {
@@ -1390,7 +1390,7 @@ export function startApplication(teacherRepository, updateService) {
             image.style.display = "block";
             image.style.width = "100%";
             image.style.height = "100%";
-            image.style.objectFit = "fill";
+            image.style.objectFit = "contain";
             node.append(image);
           }
         } else if (element.type === "text") {
