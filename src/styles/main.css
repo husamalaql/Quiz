@@ -406,7 +406,8 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
   transform: translate(-50%, -3px);
 }
 .card-tool-icon:hover::after,
-.card-tool-icon:focus-visible::after {
+.card-tool-icon:focus::after,
+.card-tool-icon:active::after {
   animation: card-toolbar-tooltip 1.7s ease forwards;
 }
 @keyframes card-toolbar-tooltip {
@@ -416,7 +417,8 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 }
 .card-panel-note,
 .card-numbering-current {
-  flex: 0 0 100%;
+  flex: 0 0 240px;
+  max-width: 240px;
   color: #536176;
   font-size: 11px;
   line-height: 1.5;
