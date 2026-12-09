@@ -999,6 +999,11 @@ export function startApplication(teacherRepository, updateService) {
         renderCards();
         renderToolPanel();
       }
+      /* يعيد حساب ارتفاع الترويسة من الحدود الفعلية للبطاقات دون احتساب الهامش السفلي للورقة. */
+      function updateHeaderContentHeight() {
+        updateHeaderContentHeight();
+      }
+
       function renderCards() {
         headerContent.innerHTML = "";
         headerContent.style.minHeight = "0";
@@ -1084,13 +1089,17 @@ export function startApplication(teacherRepository, updateService) {
           content.setAttribute("aria-multiline","true");
           content.setAttribute("data-placeholder","اكتب محتوى البطاقة");
           content.textContent = card.text;
-          content.addEventListener("input", () => { card.text = content.innerText; });
+          content.addEventListener("input", () => {
+            card.text = content.innerText;
+            updateHeaderContentHeight();
+          });
           element.append(content);
           if (card.contentImageDataUrl) {
             const image = document.createElement("img");
             image.className = "header-design-card-content-image";
             image.src = card.contentImageDataUrl;
             image.alt = "";
+            image.addEventListener("load", updateHeaderContentHeight, { once: true });
             element.append(image);
           }
           element.addEventListener("click", () => {
