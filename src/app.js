@@ -1498,7 +1498,7 @@ export function startApplication(teacherRepository, updateService) {
             image.src = card.contentImageDataUrl;
             image.alt = "صورة مضافة إلى القالب";
             image.style.width = "100%";
-            image.style.height = card.layout.heightMode === "fixed" ? "100%" : "auto";
+            image.style.height = card.layout.heightMode === "fixed" ? "100%" : (card.previewImageHeightMm || 20) + "mm";
             image.style.maxWidth = "100%";
             image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
             image.style.opacity = String(card.imageOpacity / 100);
@@ -1855,7 +1855,7 @@ export function startApplication(teacherRepository, updateService) {
   }
 
   /* يقيس بطاقات كل قسم ثم يوزع وحدات الأسئلة الكاملة على صفحات الورقة. */
-  function renderTemplatePreview(template, onBack) {
+  async function renderTemplatePreview(template, onBack) {
     const paperSizes = {
       A3: { width: 297, height: 420, maxWidth: 1123 },
       A4: { width: 210, height: 297, maxWidth: 794 },
@@ -1892,6 +1892,19 @@ export function startApplication(teacherRepository, updateService) {
     const physicalHeightPx = paper.height * 96 / 25.4;
     const usableWidthMm = Math.max(1, paper.width - margins.left - margins.right);
     const pageScale = Math.min(1, Math.max(0.1, (frame.clientWidth || paper.maxWidth) / physicalWidthPx));
+    const imageCards = Object.values(sections).flatMap((section) => section.cards || []).filter((card) => card.type === "image" && card.contentImageDataUrl);
+    await Promise.all(imageCards.map((card) => new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        const widthMm = Math.min(card.layout.width || 60, usableWidthMm);
+        card.previewImageHeightMm = card.layout.heightMode === "fixed"
+          ? card.layout.height
+          : (image.naturalWidth > 0 ? widthMm * image.naturalHeight / image.naturalWidth : 20);
+        resolve();
+      };
+      image.onerror = resolve;
+      image.src = card.contentImageDataUrl;
+    })));
 
     /* يرسم البطاقات بقياسات المحرر ويعيد الارتفاع الفعلي للمحتوى بالمليمتر. */
     function renderCards(section, cardsData) {
@@ -1966,7 +1979,6 @@ export function startApplication(teacherRepository, updateService) {
           image.style.height = card.layout.heightMode === "fixed" ? "100%" : "auto";
           image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
           image.style.opacity = String(card.imageOpacity / 100);
-          image.addEventListener("load", () => { section.dispatchEvent(new Event("previewcontentchange")); }, { once: true });
           cell.append(image);
           grid.append(cell);
         } else {
