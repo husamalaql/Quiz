@@ -1074,10 +1074,12 @@ export function startApplication(teacherRepository, updateService) {
           const node = document.createElement("div");
           node.className = "section-element section-element-" + element.type + (element.id === selectedElementId ? " is-selected" : "");
           node.dataset.elementId = element.id;
+          element.x = Math.max(0, Math.min(element.x, usableWidthMm - 1));
+          element.width = Math.max(1, Math.min(element.width, usableWidthMm - element.x));
           node.style.position = "absolute";
           node.style.left = element.x + "mm";
           node.style.top = element.y + "mm";
-          node.style.width = Math.min(element.width, usableWidthMm - element.x) + "mm";
+          node.style.width = element.width + "mm";
           node.style.zIndex = String(index + 1);
           if (element.type === "image") {
             node.style.height = element.height + "mm";
@@ -1373,9 +1375,10 @@ export function startApplication(teacherRepository, updateService) {
         node.className = "preview-section-element preview-section-element-" + element.type;
         node.style.position = "absolute";
         node.style.boxSizing = "border-box";
-        node.style.left = Math.max(0, Math.min(element.x, usableWidthMm - 1)) + "mm";
+        const elementLeftMm = Math.max(0, Math.min(element.x, usableWidthMm - 1));
+        node.style.left = elementLeftMm + "mm";
         node.style.top = Math.max(0, element.y) + "mm";
-        node.style.width = Math.min(element.width, usableWidthMm - Math.max(0, element.x)) + "mm";
+        node.style.width = Math.max(1, Math.min(element.width, usableWidthMm - elementLeftMm)) + "mm";
         node.style.zIndex = String(index + 1);
         let heightMm = element.height;
         if (element.type === "image") {
