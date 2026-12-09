@@ -920,7 +920,7 @@ export function startApplication(teacherRepository, updateService) {
       return input;
     }
 
-    /* تعرض صفحة إعداد ترويسة البداية وتدير أعمدتها وصفوفها ومحتوى خلاياها. */
+    /* تعرض محرر القسم المحدد وتدير بطاقاته ومحتواه وأبعاده. */
     function renderTemplateSectionEditor(sectionKey = "start", continuationPart = "firstPage") {
       const sectionTitles = {
         start: "ترويسة البداية",
@@ -1268,7 +1268,7 @@ export function startApplication(teacherRepository, updateService) {
           return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
         }, 0);
         const sectionContentHeightMm = Math.max(editorBaseHeightMm, contentBottomMm);
-        headerContent.style.height = sectionContentHeightMm + "mm";
+        headerContent.style.height = contentBottomMm + "mm";
         currentEditorHeightPx = (sectionContentHeightMm + sectionEdgeMarginMm) * 96 / 25.4;
         headerArea.style.height = currentEditorHeightPx + "px";
         paper.style.height = currentEditorHeightPx + "px";
@@ -1310,7 +1310,7 @@ export function startApplication(teacherRepository, updateService) {
               const maxX = Math.max(0, usableWidthMm - element.offsetWidth / pixelsPerMm);
               card.position = {
                 x: Math.max(0, Math.min(maxX, Math.round((startX + (moveEvent.clientX - pointerX) / pixelsPerMm) * 10) / 10)),
-                y: Math.max(0, Math.min(300, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10))
+                y: Math.max(0, Math.min(420, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10))
               };
               element.style.position = "absolute";
               element.style.left = card.position.x + "mm";
@@ -1555,7 +1555,7 @@ export function startApplication(teacherRepository, updateService) {
       });
     }
 
-    /* تفتح صفحة ترويسة البداية أو تعرض رسالة الأقسام التي لم يحن تنفيذها. */
+    /* تفتح محرر القسم المطلوب من أقسام قالب الاختبار. */
     function openTemplateSection(section) {
       if (["start", "question", "continuation", "grades"].includes(section)) {
         renderTemplateSectionEditor(section);
@@ -1563,8 +1563,6 @@ export function startApplication(teacherRepository, updateService) {
     }
   }
 
-  /* تعرض ورقة فارغة بالمقاس والهوامش المسجلة للقالب المحدد. */
-  /* يعرض ورقة القالب مع بطاقات الترويسة ضمن مساحة الطباعة المحددة. */
   /* يعرض صفحات القالب مجمعة من أقسام البداية والأسئلة والتكملة والنهاية. */
   function renderTemplatePreview(template, onBack) {
     const paperSizes = {
@@ -1621,7 +1619,7 @@ export function startApplication(teacherRepository, updateService) {
         const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
         if (card.position) {
           element.style.left = cardLeftMm + "mm";
-          element.style.top = Math.max(0, Math.min(card.position.y, 300)) + "mm";
+          element.style.top = Math.max(0, Math.min(card.position.y, 420)) + "mm";
         }
         element.style.backgroundSize = "cover";
         element.style.backgroundPosition = "center";
