@@ -644,7 +644,10 @@ export function startApplication(teacherRepository, updateService) {
         name: template.name,
         paperSize: template.paperSize,
         margins: template.margins,
-        startHeader: template.startHeader
+        startHeader: template.startHeader,
+        questions: template.questions,
+        endHeader: template.endHeader,
+        continuation: template.continuation
       }
     }, null, 2);
 
@@ -724,7 +727,13 @@ export function startApplication(teacherRepository, updateService) {
           name: imported.name.trim(),
           paperSize: imported.paperSize,
           margins,
-          startHeader: normalizeStartHeader(imported.startHeader)
+          startHeader: normalizeStartHeader(imported.startHeader),
+          questions: normalizeStartHeader(imported.questions),
+          endHeader: normalizeStartHeader(imported.endHeader || imported.grades),
+          continuation: {
+            firstPage: normalizeStartHeader(imported.continuation?.firstPage),
+            secondPage: normalizeStartHeader(imported.continuation?.secondPage)
+          }
         };
         await teacherRepository.saveTemplate(replacement);
         showToast("تم استبدال بيانات القالب بالملف المستورد.", "success");
@@ -760,13 +769,25 @@ export function startApplication(teacherRepository, updateService) {
     const templateData = savedTemplate ? {
       ...savedTemplate,
       margins: { top: "10", bottom: "10", right: "10", left: "10", ...(savedTemplate.margins || {}) },
-      startHeader: normalizeStartHeader(savedTemplate.startHeader)
+      startHeader: normalizeStartHeader(savedTemplate.startHeader),
+      questions: normalizeStartHeader(savedTemplate.questions),
+      endHeader: normalizeStartHeader(savedTemplate.endHeader || savedTemplate.grades),
+      continuation: {
+        firstPage: normalizeStartHeader(savedTemplate.continuation?.firstPage),
+        secondPage: normalizeStartHeader(savedTemplate.continuation?.secondPage)
+      }
     } : {
       id: null,
       name: "",
       paperSize: "A4",
       margins: { top: "10", bottom: "10", right: "10", left: "10" },
-      startHeader: createDefaultStartHeader()
+      startHeader: createDefaultStartHeader(),
+      questions: createDefaultStartHeader(),
+      endHeader: createDefaultStartHeader(),
+      continuation: {
+        firstPage: createDefaultStartHeader(),
+        secondPage: createDefaultStartHeader()
+      }
     };
     app.className = "template-editor-page";
     app.innerHTML = `
@@ -900,9 +921,21 @@ export function startApplication(teacherRepository, updateService) {
     }
 
     /* تعرض صفحة إعداد ترويسة البداية وتدير أعمدتها وصفوفها ومحتوى خلاياها. */
-    function renderStartHeaderEditor() {
-      const headerData = normalizeStartHeader(templateData.startHeader);
-      templateData.startHeader = headerData;
+    function renderTemplateSectionEditor(sectionKey = "start", continuationPart = "firstPage") {
+      const sectionTitles = {
+        start: "ترويسة البداية",
+        question: "الأسئلة",
+        continuation: "ترويسة يتبع",
+        grades: "ترويسة النهاية"
+      };
+      const sectionProperty = { start: "startHeader", question: "questions", grades: "endHeader" }[sectionKey];
+      const sectionTitle = sectionTitles[sectionKey] || "تحرير القسم";
+      const sectionSource = sectionKey === "continuation"
+        ? (templateData.continuation[continuationPart] || {})
+        : (templateData[sectionProperty] || {});
+      const headerData = normalizeStartHeader(sectionSource);
+      if (sectionKey === "continuation") templateData.continuation[continuationPart] = headerData;
+      else templateData[sectionProperty] = headerData;
       let selectedCardId = headerData.cards[0]?.id || null;
       const paperDimensionsMm = ({ A3: [297, 420], A4: [210, 297], A5: [148, 210] })[templateData.paperSize] || [210, 297];
       const paperWidthMm = paperDimensionsMm[0];
@@ -937,12 +970,17 @@ export function startApplication(teacherRepository, updateService) {
           <button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ الترويسة" title="حفظ الترويسة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
           </button>
-          <h1>تصميم بطاقات الترويسة</h1>
+          <h1>تحرير ${sectionTitle}</h1>
           <button class="dashboard-toolbar-button" id="start-header-back" type="button" aria-label="العودة" title="العودة">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 9 12 15 18M9 12H21"/></svg>
           </button>
         </header>
-        <nav class="card-designer-toolbar" aria-label="أدوات تحرير الترويسة">
+        ${sectionKey === "continuation" ? `
+          <nav class="template-section-part-switch" aria-label="موضع ترويسة يتبع">
+            <button type="button" data-continuation-part="firstPage" class="${continuationPart === "firstPage" ? "is-active" : ""}">أسفل الصفحة الأولى</button>
+            <button type="button" data-continuation-part="secondPage" class="${continuationPart === "secondPage" ? "is-active" : ""}">أعلى الصفحة الثانية</button>
+          </nav>` : ""}
+        <nav class="card-designer-toolbar" aria-label="أدوات تحرير القسم">
           <div class="card-toolbar-groups">
             <section class="card-toolbar-group" aria-label="إدارة البطاقات">
               <div class="card-toolbar-actions">
@@ -1004,14 +1042,20 @@ export function startApplication(teacherRepository, updateService) {
       const headerContent = document.getElementById("card-designer-header-content");
       const paperWidthPx = paperWidthMm * 96 / 25.4;
       const paperHeightPx = paperHeightMm * 96 / 25.4;
+      const editorBaseHeightMm = 30;
+      const editorBaseHeightPx = editorBaseHeightMm * 96 / 25.4;
+      const sectionUsesTopMargin = sectionKey === "start" || (sectionKey === "continuation" && continuationPart === "secondPage");
+      const sectionUsesBottomMargin = sectionKey === "grades" || (sectionKey === "continuation" && continuationPart === "firstPage");
+      const sectionEdgeMarginMm = sectionUsesTopMargin ? pageMarginsMm.top : (sectionUsesBottomMargin ? pageMarginsMm.bottom : 0);
+      let currentEditorHeightPx = editorBaseHeightPx + sectionEdgeMarginMm * 96 / 25.4;
       let paperZoom = 1;
       let userAdjustedZoom = false;
       headerContent.style.position = "relative";
       headerContent.style.minHeight = "0";
       paper.style.width = paperWidthPx + "px";
-      paper.style.height = paperHeightPx + "px";
+      paper.style.height = currentEditorHeightPx + "px";
       paper.style.maxWidth = "none";
-      headerArea.style.padding = `${pageMarginsMm.top}mm ${pageMarginsMm.right}mm 0 ${pageMarginsMm.left}mm`;
+      headerArea.style.padding = `${sectionUsesTopMargin ? pageMarginsMm.top : 0}mm ${pageMarginsMm.right}mm ${sectionUsesBottomMargin ? pageMarginsMm.bottom : 0}mm ${pageMarginsMm.left}mm`;
       headerArea.style.minHeight = "0";
       const applyPaperZoom = (nextZoom, focusX, focusY) => {
         const previousZoom = paperZoom;
@@ -1020,7 +1064,7 @@ export function startApplication(teacherRepository, updateService) {
         paperZoom = Math.max(0.35, Math.min(3, nextZoom));
         paper.style.transform = `scale(${paperZoom})`;
         paperStage.style.width = (paperWidthPx * paperZoom) + "px";
-        paperStage.style.height = (paperHeightPx * paperZoom) + "px";
+        paperStage.style.height = (currentEditorHeightPx * paperZoom) + "px";
         if (focusX !== undefined && focusY !== undefined) {
           paperScroll.scrollLeft = localX * paperZoom / previousZoom - focusX;
           paperScroll.scrollTop = localY * paperZoom / previousZoom - focusY;
@@ -1029,7 +1073,7 @@ export function startApplication(teacherRepository, updateService) {
       const fitPaperToScreen = () => {
         const availableWidth = Math.max(1, paperScroll.clientWidth - 12);
         const availableHeight = Math.max(1, paperScroll.clientHeight - 12);
-        applyPaperZoom(Math.min(availableWidth / paperWidthPx, availableHeight / paperHeightPx));
+        applyPaperZoom(Math.min(availableWidth / paperWidthPx, availableHeight / currentEditorHeightPx));
         paperScroll.scrollLeft = 0;
         paperScroll.scrollTop = 0;
       };
@@ -1219,7 +1263,12 @@ export function startApplication(teacherRepository, updateService) {
           const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
           return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
         }, 0);
-        headerContent.style.height = contentBottomMm + "mm";
+        const sectionContentHeightMm = Math.max(editorBaseHeightMm, contentBottomMm);
+        headerContent.style.height = sectionContentHeightMm + "mm";
+        currentEditorHeightPx = (sectionContentHeightMm + sectionEdgeMarginMm) * 96 / 25.4;
+        headerArea.style.height = currentEditorHeightPx + "px";
+        paper.style.height = currentEditorHeightPx + "px";
+        paperStage.style.height = (currentEditorHeightPx * paperZoom) + "px";
       }
 
       function renderCards() {
@@ -1257,7 +1306,7 @@ export function startApplication(teacherRepository, updateService) {
               const maxX = Math.max(0, usableWidthMm - element.offsetWidth / pixelsPerMm);
               card.position = {
                 x: Math.max(0, Math.min(maxX, Math.round((startX + (moveEvent.clientX - pointerX) / pixelsPerMm) * 10) / 10)),
-                y: Math.max(0, Math.min(420, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10))
+                y: Math.max(0, Math.min(300, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10))
               };
               element.style.position = "absolute";
               element.style.left = card.position.x + "mm";
@@ -1364,7 +1413,7 @@ export function startApplication(teacherRepository, updateService) {
         if (!headerData.cards.length) {
           const empty = document.createElement("p");
           empty.className = "card-designer-empty";
-          empty.textContent = "أضف بطاقة لبدء تصميم الترويسة.";
+          empty.textContent = "أضف بطاقة لبدء تصميم هذا القسم.";
           headerContent.append(empty);
         }
       }
@@ -1481,13 +1530,14 @@ export function startApplication(teacherRepository, updateService) {
       /* يحفظ بطاقات الترويسة وخصائصها وصورها ضمن بيانات القالب الحالية. */
       document.getElementById("start-header-save").addEventListener("click", async () => {
         if (!templateData.id || !templateData.name?.trim()) { showToast("احفظ اسم القالب من بيانات القالب أولاً.", "warning"); return; }
-        templateData.startHeader = headerData;
+        if (sectionKey === "continuation") templateData.continuation[continuationPart] = headerData;
+        else templateData[sectionProperty] = headerData;
         try {
           await teacherRepository.saveTemplate(templateData);
-          showToast("تم حفظ الترويسة بنجاح.", "success");
+          showToast("تم حفظ القسم بنجاح.", "success");
         } catch (error) {
-          console.error("Could not save the start header:", error);
-          showToast("تعذر حفظ الترويسة.", "error");
+          console.error("Could not save the template section:", error);
+          showToast("تعذر حفظ القسم.", "error");
         }
       });
       const returnToEditor = () => {
@@ -1496,25 +1546,16 @@ export function startApplication(teacherRepository, updateService) {
       };
       attachPageBackListener(returnToEditor);
       document.getElementById("start-header-back").addEventListener("click", returnToEditor);
+      app.querySelectorAll("[data-continuation-part]").forEach((button) => {
+        button.addEventListener("click", () => renderTemplateSectionEditor("continuation", button.dataset.continuationPart));
+      });
     }
 
     /* تفتح صفحة ترويسة البداية أو تعرض رسالة الأقسام التي لم يحن تنفيذها. */
     function openTemplateSection(section) {
-      if (section === "start") {
-        renderStartHeaderEditor();
-        return;
+      if (["start", "question", "continuation", "grades"].includes(section)) {
+        renderTemplateSectionEditor(section);
       }
-      const titles = {
-        question: "مربع السؤال",
-        continuation: "ترويسة التكملة",
-        grades: "ترويسة الدرجات"
-      };
-      showCustomDialog({
-        title: titles[section] || "تحرير القالب",
-        message: "مساحة إعداد هذا القسم ستُجهز في المرحلة التالية.",
-        type: "info",
-        actions: [{ label: "إغلاق", value: "close" }]
-      });
     }
   }
 
