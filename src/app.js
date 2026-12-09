@@ -1314,6 +1314,7 @@ export function startApplication(teacherRepository, updateService) {
         if (event.touches.length < 2) pinchStartDistance = 0;
       }, { passive: true });
     }
+  }
 
   /* يقيس عناصر كل قسم ثم يوزع عناصر الأسئلة الكاملة على صفحات الورقة. */
   async function renderTemplatePreview(template, onBack) {
