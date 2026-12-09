@@ -1173,41 +1173,46 @@ export function startApplication(teacherRepository, updateService) {
         if (!activeTool || !card) {
           panel.hidden = true;
           panel.innerHTML = "";
-          updateToolbarColorIcon();
           return;
         }
         panel.hidden = false;
-        const p = card.padding, m = card.margin;
-        const maxCardWidthMm = Math.max(1, usableWidthMm - (card.position?.x || 0) - m.left - m.right);
+        const borderSettings =
+          colorField("border.color", "لون الحدود", card.border.color, card.border.opacity) +
+          field("border.width", "سماكة الحدود", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
+          field("border.style", "نوع الحدود", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
+          field("cornerRadii.topLeft", "الزاوية العلوية اليسرى", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }) +
+          field("cornerRadii.topRight", "الزاوية العلوية اليمنى", "number", card.cornerRadii.topRight, { min: 0, max: 100 }) +
+          field("cornerRadii.bottomRight", "الزاوية السفلية اليمنى", "number", card.cornerRadii.bottomRight, { min: 0, max: 100 }) +
+          field("cornerRadii.bottomLeft", "الزاوية السفلية اليسرى", "number", card.cornerRadii.bottomLeft, { min: 0, max: 100 }) +
+          '<span class="card-panel-note">انقر مباشرة على أي ضلع في البطاقة لإضافة الحد أو إزالته.</span>';
         const panels = {
-          border: colorField("border.color", "لون الإطار", card.border.color, card.border.opacity) +
-            field("border.width", "سماكة الإطار", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
-            field("border.style", "نمط الإطار", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
-            field("cornerRadii.topLeft", "الزاوية العلوية اليسرى", "number", card.cornerRadii.topLeft, { min: 0, max: 100, step: 1 }) +
-            field("cornerRadii.topRight", "الزاوية العلوية اليمنى", "number", card.cornerRadii.topRight, { min: 0, max: 100, step: 1 }) +
-            field("cornerRadii.bottomRight", "الزاوية السفلية اليمنى", "number", card.cornerRadii.bottomRight, { min: 0, max: 100, step: 1 }) +
-            field("cornerRadii.bottomLeft", "الزاوية السفلية اليسرى", "number", card.cornerRadii.bottomLeft, { min: 0, max: 100, step: 1 }),
+          border: borderSettings,
           background: colorField("backgroundColor", "لون الخلفية", card.backgroundColor, card.backgroundOpacity) +
-            iconButton("choose-background-image", "اختيار صورة الخلفية", icons.image),
-          text: field("typography.fontSize", "حجم النص", "number", card.typography.fontSize, { min: 6, max: 96 }) +
-            colorField("typography.color", "لون النص", card.typography.color, card.typography.colorOpacity) +
+            field("backgroundOpacity", "شفافية الخلفية", "number", card.backgroundOpacity, { min: 0, max: 100 }),
+          text: field("typography.fontFamily", "نوع الخط", "select", card.typography.fontFamily, { items: [["Arial","Arial"],["Tahoma","Tahoma"],["Cairo","Cairo"],["Amiri","Amiri"],["Times New Roman","Times New Roman"],["Courier New","Courier New"]] }) +
+            field("typography.fontSize", "حجم الخط", "number", card.typography.fontSize, { min: 6, max: 96 }) +
+            field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }) +
+            colorField("typography.color", "لون الخط", card.typography.color, card.typography.colorOpacity) +
             field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
-            field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
-          bold: field("typography.fontWeight", "سماكة الخط", "select", card.typography.fontWeight, { items: [["300","خفيف"],["400","عادي"],["500","متوسط"],["600","شبه عريض"],["700","عريض"],["800","عريض جداً"],["900","ثقيل"]] }),
-          align: field("typography.direction", "اتجاه النص", "select", card.typography.direction, { items: [["rtl","يمين إلى يسار"],["ltr","يسار إلى يمين"]] }) +
-            field("typography.wordSpacing", "توزيع الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.25em","متوسط"],["0.5em","واسع"]] }) +
-            field("typography.textAlign", "محاذاة النص", "select", card.typography.textAlign, { items: [["right","يمين"],["center","وسط"],["left","يسار"],["justify","ضبط"]] }),
-          layout: modeToggle("layout.widthMode", "العرض حسب المحتوى", "widthMode", card.layout.widthMode === "auto") +
-            field("layout.width", "العرض بالملليمتر", "number", Math.min(card.layout.width, maxCardWidthMm), { min: 1, max: maxCardWidthMm, step: 1, disabled: card.layout.widthMode === "auto" }) +
-            modeToggle("layout.heightMode", "الارتفاع حسب المحتوى", "heightMode", card.layout.heightMode === "auto") +
-            field("layout.height", "الارتفاع بالملليمتر", "number", card.layout.height, { min: 5, max: 300, step: 1, disabled: card.layout.heightMode === "auto" }),
-          padding: ["top","right","bottom","left"].map((side) =>
-            field("padding." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", p[side], {min:0,max:100})).join(""),
-          margin: ["top","right","bottom","left"].map((side) =>
-            field("margin." + side, ({top:"أعلى",right:"يمين",bottom:"أسفل",left:"يسار"})[side], "number", m[side], {min:0,max:100})).join("")
+            field("typography.wordSpacing", "تباعد الكلمات", "select", card.typography.wordSpacing, { items: [["normal","عادي"],["0.15em","قليل"],["0.25em","متوسط"],["0.5em","واسع"],["1em","واسع جداً"]] }) +
+            field("typography.letterSpacing", "تمدد الحروف", "number", card.typography.letterSpacing, { min: -2, max: 20, step: 0.1 }),
+          "image-options": field("imageFit", "طريقة عرض الصورة", "select", card.imageFit, { items: [["fill","تمدد"],["contain","انكماش / احتواء"],["cover","حسب المحتوى"]] }) +
+            field("imageOpacity", "شفافية الصورة", "number", card.imageOpacity, { min: 0, max: 100 }) +
+            field("layout.width", "عرض الصورة", "number", card.layout.width, { min: 1, max: usableWidthMm }) +
+            field("layout.height", "ارتفاع الصورة", "number", card.layout.height, { min: 1, max: 300 }),
+          "shape-options": colorField("backgroundColor", "لون المربع", card.backgroundColor, card.backgroundOpacity) +
+            field("backgroundOpacity", "شفافية المربع", "number", card.backgroundOpacity, { min: 0, max: 100 }) +
+            field("grid.rows", "عدد الصفوف", "number", card.grid.rows, { min: 1, max: 12 }) +
+            field("grid.columns", "عدد الأعمدة", "number", card.grid.columns, { min: 1, max: 12 }) +
+            field("cornerRadii.topLeft", "تدوير الزوايا", "number", card.cornerRadii.topLeft, { min: 0, max: 100 }),
+          numbering: field("numbering.active", "حالة الترقيم", "select", card.numbering.active ? "1" : "0", { items: [["1","متابعة الترقيم"],["0","إنهاء الترقيم"]] }) +
+            field("numbering.type", "نمط الترقيم", "select", card.numbering.type, { items: [["letters","حروف"],["numbers","أرقام"],["disc","●"],["square","■"],["circle","○"],["empty-square","□"]] }) +
+            field("numbering.value", "رقم البداية", "number", card.numbering.value, { min: 1, max: 9999 }),
+          align: field("alignment.horizontal", "المحاذاة الأفقية", "select", card.alignment.horizontal, { items: [["right","يمين"],["center","توسيط"],["left","يسار"]] }) +
+            field("alignment.vertical", "المحاذاة العمودية", "select", card.alignment.vertical, { items: [["top","أعلى"],["center","توسيط"],["bottom","أسفل"]] }) +
+            field("alignment.distribution", "التوزيع", "select", card.alignment.distribution, { items: [["height","حسب الارتفاع"],["content","حسب المحتوى"],["first-last","حسب أول وآخر مكوّن"]] })
         };
         panel.innerHTML = panels[activeTool] || "";
-        updateToolbarColorIcon();
       }
 
       /* تفتح نافذة اختيار اللون وتطبق اللون وشفافيته على الخاصية المحددة. */
