@@ -1351,7 +1351,7 @@ export function startApplication(teacherRepository, updateService) {
             const areaRect = headerContent.getBoundingClientRect();
             const cardRect = element.getBoundingClientRect();
             const pixelsPerMm = getPixelsPerMm();
-            const startX = card.position?.x ?? (cardRect.left - areaRect.left) / pixelsPerMm;
+            const startX = card.position?.x ?? ((cardRect.left - areaRect.left) / pixelsPerMm - card.margin.left);
             const startY = card.position?.y ?? (cardRect.top - areaRect.top) / pixelsPerMm;
             const pointerX = event.clientX;
             const pointerY = event.clientY;
@@ -1449,7 +1449,7 @@ export function startApplication(teacherRepository, updateService) {
             const areaRect = headerContent.getBoundingClientRect();
             const pixelsPerMm = getPixelsPerMm();
             moved.position = {
-              x: Math.max(0, Math.round((targetRect.left - areaRect.left) / pixelsPerMm * 10) / 10),
+              x: Math.max(0, Math.round(((targetRect.left - areaRect.left) / pixelsPerMm - moved.margin.left) * 10) / 10),
               y: Math.max(0, Math.round((targetRect.top - areaRect.top) / pixelsPerMm * 10) / 10)
             };
             const from = headerData.cards.indexOf(moved);
