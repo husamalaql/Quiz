@@ -1087,7 +1087,7 @@ export function startApplication(teacherRepository, updateService) {
       const headerContent = app.querySelector("#card-designer-header-content");
       const paperWidthPx = paperWidthMm * 96 / 25.4;
       const paperHeightPx = paperHeightMm * 96 / 25.4;
-      const editorBaseHeightMm = 30;
+      const editorBaseHeightMm = sectionKey === "question" ? 30 : 10;
       const editorBaseHeightPx = editorBaseHeightMm * 96 / 25.4;
       const sectionUsesTopMargin = sectionKey === "start" || (sectionKey === "continuation" && continuationPart === "secondPage");
       const sectionUsesBottomMargin = sectionKey === "grades" || (sectionKey === "continuation" && continuationPart === "firstPage");
@@ -1096,7 +1096,8 @@ export function startApplication(teacherRepository, updateService) {
       let paperZoom = 1;
       let userAdjustedZoom = false;
       headerContent.style.position = "relative";
-      headerContent.style.minHeight = "0";
+      headerContent.style.minHeight = editorBaseHeightMm + "mm";
+      headerContent.style.overflow = "hidden";
       paper.style.width = paperWidthPx + "px";
       paper.style.height = currentEditorHeightPx + "px";
       paper.style.maxWidth = "none";
@@ -1106,6 +1107,8 @@ export function startApplication(teacherRepository, updateService) {
       headerArea.style.justifyContent = sectionUsesBottomMargin ? "flex-end" : "flex-start";
       headerContent.style.marginTop = sectionUsesBottomMargin ? "auto" : "0";
       headerArea.style.minHeight = "0";
+      headerArea.style.overflow = "hidden";
+      const getPixelsPerMm = () => paperWidthPx * paperZoom / paperWidthMm;
       const applyPaperZoom = (nextZoom, focusX, focusY) => {
         const previousZoom = paperZoom;
         const localX = focusX === undefined ? paperScroll.clientWidth / 2 : focusX + paperScroll.scrollLeft;
@@ -1309,14 +1312,15 @@ export function startApplication(teacherRepository, updateService) {
         renderCards();
         renderToolPanel();
       }
-      /* يحسب ارتفاع منطقة الترويسة من أدنى حد للبطاقات مع تجاهل الهامش السفلي للورقة. */
+      /* يحسب الحد الأدنى لارتفاع القسم ثم يمدده تلقائياً لاحتواء جميع البطاقات. */
       function updateHeaderContentHeight() {
         const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) => {
           const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
           return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
         }, 0);
         const sectionContentHeightMm = Math.max(editorBaseHeightMm, contentBottomMm);
-        headerContent.style.height = contentBottomMm + "mm";
+        headerContent.style.minHeight = editorBaseHeightMm + "mm";
+        headerContent.style.height = sectionContentHeightMm + "mm";
         currentEditorHeightPx = (sectionContentHeightMm + sectionEdgeMarginMm) * 96 / 25.4;
         headerArea.style.height = currentEditorHeightPx + "px";
         paper.style.height = currentEditorHeightPx + "px";
@@ -1346,23 +1350,25 @@ export function startApplication(teacherRepository, updateService) {
             renderToolPanel();
             const areaRect = headerContent.getBoundingClientRect();
             const cardRect = element.getBoundingClientRect();
-            const pixelsPerMm = paper.getBoundingClientRect().width / paperWidthMm;
-            const startX = (cardRect.left - areaRect.left) / pixelsPerMm;
-            const startY = (cardRect.top - areaRect.top) / pixelsPerMm;
+            const pixelsPerMm = getPixelsPerMm();
+            const startX = card.position?.x ?? ((cardRect.left - areaRect.left) / pixelsPerMm - card.margin.left);
+            const startY = card.position?.y ?? (cardRect.top - areaRect.top) / pixelsPerMm;
             const pointerX = event.clientX;
             const pointerY = event.clientY;
             const pointerId = event.pointerId;
             moveHandle.setPointerCapture(pointerId);
             const move = (moveEvent) => {
               if (moveEvent.pointerId !== pointerId) return;
-              const maxX = Math.max(0, usableWidthMm - element.offsetWidth / pixelsPerMm);
+              const cardWidthMm = element.getBoundingClientRect().width / pixelsPerMm;
+              const maxX = Math.max(0, usableWidthMm - cardWidthMm - card.margin.left - card.margin.right);
               card.position = {
                 x: Math.max(0, Math.min(maxX, Math.round((startX + (moveEvent.clientX - pointerX) / pixelsPerMm) * 10) / 10)),
-                y: Math.max(0, Math.min(420, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10))
+                y: Math.max(0, Math.round((startY + (moveEvent.clientY - pointerY) / pixelsPerMm) * 10) / 10)
               };
               element.style.position = "absolute";
               element.style.left = card.position.x + "mm";
               element.style.top = card.position.y + "mm";
+              updateHeaderContentHeight();
             };
             const finish = (finishEvent) => {
               if (finishEvent.pointerId !== pointerId) return;
@@ -1390,12 +1396,7 @@ export function startApplication(teacherRepository, updateService) {
           }
           element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
           element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
-          const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
-          if (card.position) {
-            card.position.x = cardLeftMm;
-            element.style.left = cardLeftMm + "mm";
-          }
-          const maxCardWidthMm = Math.max(1, usableWidthMm - cardLeftMm - card.margin.left - card.margin.right);
+          const maxCardWidthMm = Math.max(1, usableWidthMm - card.margin.left - card.margin.right);
           element.style.maxWidth = maxCardWidthMm + "mm";
           element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
           element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
@@ -1446,9 +1447,10 @@ export function startApplication(teacherRepository, updateService) {
             if (!moved) return;
             const targetRect = element.getBoundingClientRect();
             const areaRect = headerContent.getBoundingClientRect();
+            const pixelsPerMm = getPixelsPerMm();
             moved.position = {
-              x: Math.max(0, Math.round((targetRect.left - areaRect.left) * 25.4 / 96 * 10) / 10),
-              y: Math.max(0, Math.round((targetRect.top - areaRect.top) * 25.4 / 96 * 10) / 10)
+              x: Math.max(0, Math.round(((targetRect.left - areaRect.left) / pixelsPerMm - moved.margin.left) * 10) / 10),
+              y: Math.max(0, Math.round((targetRect.top - areaRect.top) / pixelsPerMm * 10) / 10)
             };
             const from = headerData.cards.indexOf(moved);
             headerData.cards.splice(from, 1);
@@ -1460,6 +1462,14 @@ export function startApplication(teacherRepository, updateService) {
             renderToolPanel();
           });
           headerContent.append(element);
+          if (card.position) {
+            const cardWidthMm = element.getBoundingClientRect().width / getPixelsPerMm();
+            const maxX = Math.max(0, usableWidthMm - cardWidthMm - card.margin.left - card.margin.right);
+            card.position.x = Math.max(0, Math.min(maxX, card.position.x));
+            card.position.y = Math.max(0, card.position.y);
+            element.style.left = card.position.x + "mm";
+            element.style.top = card.position.y + "mm";
+          }
         });
         updateHeaderContentHeight();
         if (!headerData.cards.length) {
