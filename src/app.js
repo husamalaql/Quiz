@@ -59,7 +59,11 @@ function normalizeStartHeader(source) {
       opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
       style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
     },
-    cornerRadius: Math.max(0, Math.min(100, Number.isFinite(Number(card.cornerRadius)) ? Number(card.cornerRadius) : 0)),
+    cornerRadii: Object.fromEntries(["topLeft", "topRight", "bottomRight", "bottomLeft"].map((corner) => [
+      corner, Math.max(0, Math.min(100, Number.isFinite(Number(card.cornerRadii?.[corner]))
+        ? Number(card.cornerRadii[corner])
+        : (Number.isFinite(Number(card.cornerRadius)) ? Number(card.cornerRadius) : 0)))
+    ])),
     typography: {
       fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
       fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
@@ -872,12 +876,15 @@ export function startApplication(teacherRepository, updateService) {
         }
         panel.hidden = false;
         const p = card.padding, m = card.margin;
-        const maxCardWidthMm = Math.max(1, usableWidthMm - m.left - m.right);
+        const maxCardWidthMm = Math.max(1, usableWidthMm - (card.position?.x || 0) - m.left - m.right);
         const panels = {
           border: colorField("border.color", "لون الإطار", card.border.color, card.border.opacity) +
             field("border.width", "سماكة الإطار", "number", card.border.width, { min: 0, max: 12, step: 0.5 }) +
             field("border.style", "نمط الإطار", "select", card.border.style, { items: [["solid","متصل"],["dashed","متقطع"],["dotted","منقط"],["double","مزدوج"]] }) +
-            field("cornerRadius", "تدوير الزوايا بالبكسل", "number", card.cornerRadius, { min: 0, max: 100, step: 1 }),
+            field("cornerRadii.topLeft", "الزاوية العلوية اليسرى", "number", card.cornerRadii.topLeft, { min: 0, max: 100, step: 1 }) +
+            field("cornerRadii.topRight", "الزاوية العلوية اليمنى", "number", card.cornerRadii.topRight, { min: 0, max: 100, step: 1 }) +
+            field("cornerRadii.bottomRight", "الزاوية السفلية اليمنى", "number", card.cornerRadii.bottomRight, { min: 0, max: 100, step: 1 }) +
+            field("cornerRadii.bottomLeft", "الزاوية السفلية اليسرى", "number", card.cornerRadii.bottomLeft, { min: 0, max: 100, step: 1 }),
           background: colorField("backgroundColor", "لون الخلفية", card.backgroundColor, card.backgroundOpacity) +
             iconButton("choose-background-image", "اختيار صورة الخلفية", icons.image),
           text: field("typography.fontSize", "حجم النص", "number", card.typography.fontSize, { min: 6, max: 96 }) +
@@ -988,7 +995,7 @@ export function startApplication(teacherRepository, updateService) {
         const key = parts[parts.length - 1];
         let value = input.type === "number" ? Number(input.value) : input.value;
         if (input.type === "number" && !Number.isFinite(value)) return;
-        if (input.dataset.cardField === "cornerRadius") value = Math.max(0, Math.min(100, value));
+        if (parts[0] === "cornerRadii") value = Math.max(0, Math.min(100, value));
         target[key] = value;
         if (parts[0] === "layout") {
           const maxCardWidthMm = Math.max(1, usableWidthMm - card.margin.left - card.margin.right);
@@ -999,9 +1006,13 @@ export function startApplication(teacherRepository, updateService) {
         renderCards();
         renderToolPanel();
       }
-      /* يعيد حساب ارتفاع الترويسة من الحدود الفعلية للبطاقات دون احتساب الهامش السفلي للورقة. */
+      /* يحسب ارتفاع منطقة الترويسة من أدنى حد للبطاقات مع تجاهل الهامش السفلي للورقة. */
       function updateHeaderContentHeight() {
-        updateHeaderContentHeight();
+        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) => {
+          const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
+          return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
+        }, 0);
+        headerContent.style.height = contentBottomMm + "mm";
       }
 
       function renderCards() {
@@ -1062,7 +1073,7 @@ export function startApplication(teacherRepository, updateService) {
           element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
           if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
           element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
-          element.style.borderRadius = card.cornerRadius + "px";
+          element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
           element.style.zIndex = String(index + 1);
           if (card.position) {
             element.style.position = "absolute";
@@ -1071,7 +1082,12 @@ export function startApplication(teacherRepository, updateService) {
           }
           element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
           element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
-          const maxCardWidthMm = Math.max(0, usableWidthMm - card.margin.left - card.margin.right);
+          const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
+          if (card.position) {
+            card.position.x = cardLeftMm;
+            element.style.left = cardLeftMm + "mm";
+          }
+          const maxCardWidthMm = Math.max(1, usableWidthMm - cardLeftMm - card.margin.left - card.margin.right);
           element.style.maxWidth = maxCardWidthMm + "mm";
           element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
           element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
@@ -1137,11 +1153,7 @@ export function startApplication(teacherRepository, updateService) {
           });
           headerContent.append(element);
         });
-        const contentBottomMm = [...headerContent.querySelectorAll(".header-design-card")].reduce((bottom, item) => {
-          const marginBottom = Number.parseFloat(getComputedStyle(item).marginBottom) || 0;
-          return Math.max(bottom, (item.offsetTop + item.offsetHeight + marginBottom) * 25.4 / 96);
-        }, 0);
-        headerContent.style.height = contentBottomMm + "mm";
+        updateHeaderContentHeight();
         if (!headerData.cards.length) {
           const empty = document.createElement("p");
           empty.className = "card-designer-empty";
@@ -1334,15 +1346,16 @@ export function startApplication(teacherRepository, updateService) {
     const content = document.getElementById("template-preview-content-area");
     frame.style.maxWidth = `${paper.maxWidth}px`;
     sheet.style.aspectRatio = `${paper.width} / ${paper.height}`;
+    sheet.style.overflow = "hidden";
     sheet.style.padding = `${topPadding}% ${rightPadding}% ${bottomPadding}% ${leftPadding}%`;
     content.style.position = "relative";
     content.style.minHeight = "0";
     content.style.display = "block";
     content.style.boxSizing = "border-box";
-    content.style.overflow = "visible";
+    content.style.overflow = "hidden";
     const usableWidthMm = Math.max(1, paper.width - Number(margins.left ?? 10) - Number(margins.right ?? 10));
     const physicalContentWidthPx = usableWidthMm * 96 / 25.4;
-    const previewScale = Math.max(0.01, (content.clientWidth - 2) / physicalContentWidthPx);
+    const previewScale = Math.max(0.01, content.clientWidth / physicalContentWidthPx);
     const headerCanvas = document.createElement("div");
     headerCanvas.className = "preview-header-canvas";
     headerCanvas.style.position = "relative";
@@ -1353,6 +1366,7 @@ export function startApplication(teacherRepository, updateService) {
     headerCanvas.style.alignItems = "flex-start";
     headerCanvas.style.gap = "0";
     headerCanvas.style.width = physicalContentWidthPx + "px";
+    headerCanvas.style.maxWidth = physicalContentWidthPx + "px";
     headerCanvas.style.minHeight = "0";
     headerCanvas.style.transform = "scale(" + previewScale + ")";
     headerCanvas.style.transformOrigin = "top left";
@@ -1365,18 +1379,19 @@ export function startApplication(teacherRepository, updateService) {
       element.style.backgroundColor = colorWithOpacity(card.backgroundColor, card.backgroundOpacity);
       if (card.backgroundImageDataUrl) element.style.backgroundImage = 'url("' + card.backgroundImageDataUrl + '")';
       element.style.zIndex = String(index + 1);
+      const cardLeftMm = card.position ? Math.max(0, Math.min(card.position.x, usableWidthMm - card.margin.left - card.margin.right)) : 0;
       if (card.position) {
         element.style.position = "absolute";
-        element.style.left = card.position.x + "mm";
-        element.style.top = card.position.y + "mm";
+        element.style.left = cardLeftMm + "mm";
+        element.style.top = Math.max(0, Math.min(card.position.y, paper.height - Number(margins.top ?? 10) - Number(margins.bottom ?? 10))) + "mm";
       }
       element.style.backgroundSize = "cover";
       element.style.backgroundPosition = "center";
       element.style.border = card.border.width > 0 ? card.border.width + "px " + card.border.style + " " + colorWithOpacity(card.border.color, card.border.opacity) : "none";
-      element.style.borderRadius = card.cornerRadius + "px";
+      element.style.borderRadius = [card.cornerRadii.topLeft, card.cornerRadii.topRight, card.cornerRadii.bottomRight, card.cornerRadii.bottomLeft].map((value) => value + "px").join(" ");
       element.style.padding = [card.padding.top,card.padding.right,card.padding.bottom,card.padding.left].map((v)=>v+"mm").join(" ");
       element.style.margin = [card.margin.top,card.margin.right,card.margin.bottom,card.margin.left].map((v)=>v+"mm").join(" ");
-      const maxCardWidthMm = Math.max(0, usableWidthMm - card.margin.left - card.margin.right);
+      const maxCardWidthMm = Math.max(1, usableWidthMm - cardLeftMm - card.margin.left - card.margin.right);
       element.style.maxWidth = maxCardWidthMm + "mm";
       element.style.width = card.layout.widthMode === "fixed" ? Math.min(card.layout.width, maxCardWidthMm) + "mm" : "fit-content";
       element.style.minWidth = card.layout.widthMode === "auto" ? Math.min(30, maxCardWidthMm) + "mm" : "0";
