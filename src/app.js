@@ -77,7 +77,7 @@ function normalizeStartHeader(source) {
       wordSpacing: ["normal", "0.25em", "0.5em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
     },
     layout: {
-      widthMode: card.layout?.widthMode === "fixed" ? "fixed" : "auto",
+      widthMode: card.layout?.widthMode === "fixed" || (card.type === "image" && !card.layout?.widthMode) ? "fixed" : "auto",
       width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
       heightMode: card.layout?.heightMode === "fixed" ? "fixed" : "auto",
       height: Math.max(5, Math.min(300, Number(card.layout?.height) || 20))
@@ -1211,7 +1211,7 @@ export function startApplication(teacherRepository, updateService) {
             field("grid.columns", "عدد الأعمدة", "number", card.grid.columns, { min: 1, max: 12 }) +
             field("cornerDirection", "اتجاه تدوير الزوايا", "select", card.cornerDirection, { items: [["all","كل الزوايا"],["top","العلوية"],["bottom","السفلية"],["right","اليمنى"],["left","اليسرى"]] }) +
             field("cornerRadiusValue", "قيمة التدوير", "number", card.cornerRadiusValue, { min: 0, max: 100 }),
-          numbering: '<span class="card-numbering-current">' + (card.numbering.active ? "الترقيم الحالي: " + card.numbering.type + " - " + card.numbering.value : "لا يوجد ترقيم نشط") + '</span>' +
+          numbering: '<span class="card-numbering-current">' + (() => { const previous = headerData.cards.slice(0, headerData.cards.indexOf(card)).reverse().find((item) => item.numbering?.active); const current = card.numbering.active ? card.numbering : previous?.numbering; const names = { letters: "حروف", numbers: "أرقام", disc: "●", square: "■", circle: "○", "empty-square": "□" }; return current ? "الترقيم الحالي: " + names[current.type] + " - " + current.value : "لا يوجد ترقيم نشط"; })() + '</span>' +
             '<div class="card-numbering-actions">' +
             ['continue','end','start'].map((action) => '<button type="button" class="card-tool-icon" data-numbering-action="' + action + '" title="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '" aria-label="' + ({continue:'متابعة الترقيم',end:'إنهاء الترقيم',start:'بدء ترقيم'})[action] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + ({continue:icons.continueNumber,end:icons.endNumber,start:icons.startNumber})[action] + '</svg></button>').join('') +
             '</div>' +
@@ -1485,7 +1485,7 @@ export function startApplication(teacherRepository, updateService) {
             image.src = card.contentImageDataUrl;
             image.alt = "صورة مضافة إلى القالب";
             image.style.width = "100%";
-            image.style.height = "100%";
+            image.style.height = card.layout.heightMode === "fixed" ? "100%" : "auto";
             image.style.maxWidth = "100%";
             image.style.objectFit = card.imageFit === "fill" ? "fill" : card.imageFit;
             image.style.opacity = String(card.imageOpacity / 100);
@@ -1493,6 +1493,7 @@ export function startApplication(teacherRepository, updateService) {
               image.alt = "لم يتم اختيار صورة";
               image.style.minHeight = "28px";
             }
+            image.addEventListener("load", updateHeaderContentHeight, { once: true });
             cell.append(image);
             grid.append(cell);
           } else {
