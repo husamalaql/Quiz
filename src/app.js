@@ -48,9 +48,14 @@ function normalizeStartHeader(source) {
   const sourceCards = Array.isArray(value.cards) ? value.cards : legacyCards;
   const cards = sourceCards.map((card, index) => ({
     id: String(card.id || "card-" + (index + 1)),
+    type: card.type === "image" || (!card.type && card.contentImageDataUrl) ? "image" : "shape",
     text: String(card.text || ""),
+    cells: Array.isArray(card.cells) && card.cells.length ? card.cells.map((cell) => ({ text: String(cell?.text || "") })) : [{ text: String(card.text || "") }],
+    grid: { rows: Math.max(1, Math.min(12, Number(card.grid?.rows) || 1)), columns: Math.max(1, Math.min(12, Number(card.grid?.columns) || 1)) },
     contentImageDataUrl: String(card.contentImageDataUrl || ""),
-    backgroundColor: /^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff",
+    imageFit: ["cover", "contain", "fill"].includes(card.imageFit) ? card.imageFit : "contain",
+    imageOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.imageOpacity)) ? Number(card.imageOpacity) : 100)),
+    backgroundColor: card.backgroundColor === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.backgroundColor || "") ? card.backgroundColor : "#ffffff"),
     backgroundOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.backgroundOpacity)) ? Number(card.backgroundOpacity) : 100)),
     backgroundImageDataUrl: String(card.backgroundImageDataUrl || ""),
     border: {
@@ -58,7 +63,8 @@ function normalizeStartHeader(source) {
       color: card.border?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.border?.color || "") ? card.border.color : "#9aa8ba"),
       width: Math.max(0, Math.min(12, Number(card.border?.width) || 1)),
       opacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.border?.opacity)) ? Number(card.border.opacity) : 100)),
-      style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid"
+      style: ["solid", "dashed", "dotted", "double"].includes(card.border?.style) ? card.border.style : "solid",
+      edges: card.border?.edges && typeof card.border.edges === "object" ? { ...card.border.edges } : {}
     },
     cornerDirection: ["all", "top", "bottom", "right", "left"].includes(card.cornerDirection) ? card.cornerDirection : "all",
     cornerRadiusValue: Math.max(0, Math.min(100, Number(card.cornerRadiusValue ?? card.cornerRadii?.topLeft) || 0)),
@@ -71,11 +77,15 @@ function normalizeStartHeader(source) {
       fontSize: Math.max(6, Math.min(96, Number(card.typography?.fontSize) || 14)),
       fontWeight: ["300", "400", "500", "600", "700", "800", "900"].includes(String(card.typography?.fontWeight)) ? String(card.typography.fontWeight) : "400",
       direction: card.typography?.direction === "ltr" ? "ltr" : "rtl",
-      color: /^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c",
+      color: card.typography?.color === "transparent" ? "transparent" : (/^#[0-9a-f]{6}$/i.test(card.typography?.color || "") ? card.typography.color : "#202b3c"),
       colorOpacity: Math.max(0, Math.min(100, Number.isFinite(Number(card.typography?.colorOpacity)) ? Number(card.typography.colorOpacity) : 100)),
+      fontFamily: String(card.typography?.fontFamily || "Arial"),
+      letterSpacing: Math.max(-2, Math.min(20, Number(card.typography?.letterSpacing) || 0)),
       textAlign: ["right", "center", "left", "justify"].includes(card.typography?.textAlign) ? card.typography.textAlign : "right",
-      wordSpacing: ["normal", "0.25em", "0.5em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
+      wordSpacing: ["normal", "0.15em", "0.25em", "0.5em", "1em"].includes(card.typography?.wordSpacing) ? card.typography.wordSpacing : "normal"
     },
+    numbering: { active: Boolean(card.numbering?.active), type: ["letters", "numbers", "disc", "square", "circle", "empty-square"].includes(card.numbering?.type) ? card.numbering.type : "numbers", value: Math.max(1, Number(card.numbering?.value) || 1) },
+    alignment: { horizontal: ["right", "center", "left"].includes(card.alignment?.horizontal) ? card.alignment.horizontal : "right", vertical: ["top", "center", "bottom"].includes(card.alignment?.vertical) ? card.alignment.vertical : "top", distribution: ["height", "content", "first-last"].includes(card.alignment?.distribution) ? card.alignment.distribution : "content" },
     layout: {
       widthMode: card.layout?.widthMode === "fixed" || (card.type === "image" && !card.layout?.widthMode) ? "fixed" : "auto",
       width: Math.max(10, Math.min(297, Number(card.layout?.width) || 60)),
