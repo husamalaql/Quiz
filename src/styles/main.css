@@ -189,8 +189,8 @@ button:active:not(:disabled) { filter: brightness(.94); transform: scale(.97); }
 .element-editor-toolbar { position:relative; z-index:3; display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:stretch; gap:4px; min-width:0; padding:5px 7px; background:#fff; border-bottom:1px solid #d5dce6; box-shadow:0 2px 6px rgb(20 35 60 / 7%); }
 .element-toolbar-group { display:flex; flex:0 0 auto; align-items:center; gap:6px; min-width:0; }
 .element-insert-group { width:max-content; }
-.element-tools-group { min-width:0; overflow:hidden; padding-inline-start:6px; border-inline-start:1px solid #e7ebf1; }
-.element-toolbar-title { flex:0 0 auto; color:#69778d; font-size:11px; font-weight:700; white-space:nowrap; }
+.element-tools-group { position:relative; min-width:0; overflow:hidden; padding-inline-start:6px; }
+.element-tools-group::before { position:absolute; inset-block:-5px; inset-inline-start:0; width:1.5px; background:#9aa8ba; content:""; }
 .element-insert-toolbar, .element-selection-toolbar { display:flex; flex:0 0 auto; align-items:center; justify-content:flex-start; gap:6px; min-height:42px; padding:2px 3px; }
 .element-selection-toolbar { flex:1 1 auto; min-width:0; overflow-x:auto; overflow-y:hidden; overscroll-behavior-inline:contain; touch-action:pan-x; scrollbar-width:thin; }
 .element-selection-toolbar[hidden] { display:none; }
