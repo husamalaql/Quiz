@@ -963,12 +963,12 @@ export function startApplication(teacherRepository, updateService) {
       let userAdjustedZoom = false;
 
       editor.className = "template-start-header-page";
-      editor.innerHTML = \`
+      editor.innerHTML = `
         <header class="settings-toolbar start-header-topbar">
           <button class="dashboard-toolbar-button" id="start-header-save" type="button" aria-label="حفظ القسم" title="حفظ القسم">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Z"/><path d="M7 3v6h10V3M7 21v-8h10v8"/></svg>
           </button>
-          <h1>تحرير \${sectionTitles[sectionKey] || "القسم"}</h1>
+          <h1>تحرير ${sectionTitles[sectionKey] || "القسم"}</h1>
           <button class="dashboard-toolbar-button" id="section-element-dimensions" type="button" aria-label="أبعاد المكون" title="أبعاد المكون" disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16M12 4v16"/></svg>
           </button>
@@ -995,7 +995,7 @@ export function startApplication(teacherRepository, updateService) {
               </section>
             </div>
           </div>
-        </main>\`;
+        </main>`;
       const paper = editor.querySelector("#card-designer-paper");
       const paperScroll = editor.querySelector("#card-designer-paper-scroll");
       const paperStage = editor.querySelector("#card-designer-paper-stage");
@@ -1013,7 +1013,7 @@ export function startApplication(teacherRepository, updateService) {
       paper.style.width = paperWidthPx + "px";
       paper.style.height = currentEditorHeightPx + "px";
       paper.style.maxWidth = "none";
-      headerArea.style.padding = \`\${sectionUsesTopMargin ? pageMarginsMm.top : 0}mm \${pageMarginsMm.right}mm \${sectionUsesBottomMargin ? pageMarginsMm.bottom : 0}mm \${pageMarginsMm.left}mm\`;
+      headerArea.style.padding = `${sectionUsesTopMargin ? pageMarginsMm.top : 0}mm ${pageMarginsMm.right}mm ${sectionUsesBottomMargin ? pageMarginsMm.bottom : 0}mm ${pageMarginsMm.left}mm`;
       headerArea.style.display = "flex";
       headerArea.style.flexDirection = "column";
       headerArea.style.justifyContent = sectionUsesBottomMargin ? "flex-end" : "flex-start";
@@ -1026,7 +1026,7 @@ export function startApplication(teacherRepository, updateService) {
         const localX = focusX === undefined ? paperScroll.clientWidth / 2 : focusX + paperScroll.scrollLeft;
         const localY = focusY === undefined ? paperScroll.clientHeight / 2 : focusY + paperScroll.scrollTop;
         paperZoom = Math.max(0.35, Math.min(3, nextZoom));
-        paper.style.transform = \`scale(\${paperZoom})\`;
+        paper.style.transform = `scale(${paperZoom})`;
         paperStage.style.width = (paperWidthPx * paperZoom) + "px";
         paperStage.style.height = (currentEditorHeightPx * paperZoom) + "px";
         if (focusX !== undefined && focusY !== undefined) {
@@ -1334,7 +1334,7 @@ export function startApplication(teacherRepository, updateService) {
       continuationSecond: normalizeStartHeader(template.continuation?.secondPage)
     };
     app.className = "template-preview-page";
-    app.innerHTML = \`
+    app.innerHTML = `
       <header class="settings-toolbar">
         <span aria-hidden="true"></span><h1>معاينة الورقة</h1>
         <button class="dashboard-toolbar-button" id="template-preview-back" type="button" aria-label="العودة" title="العودة">
@@ -1345,7 +1345,7 @@ export function startApplication(teacherRepository, updateService) {
         <div class="template-preview-sheet-frame" id="template-preview-sheet-frame">
           <div class="template-preview-pages" id="template-preview-pages"></div>
         </div>
-      </main>\`;
+      </main>`;
     const frame = document.getElementById("template-preview-sheet-frame");
     const pages = document.getElementById("template-preview-pages");
     frame.style.maxWidth = paper.maxWidth + "px";
