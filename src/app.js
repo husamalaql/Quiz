@@ -1010,7 +1010,7 @@ export function startApplication(teacherRepository, updateService) {
       const icons = {
         add: '<path d="M12 5v14M5 12h14"/>',
         image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
-        remove: '<path d="M5 12h14"/>',
+        remove: '<path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14M10 10v6M14 10v6"/>',
         border: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/>',
         background: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="8"/>',
         text: '<path d="M4 5h16M12 5v14M8 19h8"/>',
@@ -1905,6 +1905,7 @@ export function startApplication(teacherRepository, updateService) {
       image.onerror = resolve;
       image.src = card.contentImageDataUrl;
     })));
+    if (!pages.isConnected) return;
 
     /* يرسم البطاقات بقياسات المحرر ويعيد الارتفاع الفعلي للمحتوى بالمليمتر. */
     function renderCards(section, cardsData) {
