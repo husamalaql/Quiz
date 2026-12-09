@@ -1253,6 +1253,7 @@ export function startApplication(teacherRepository, updateService) {
         if (toolbar.parentElement !== sharedToolbarHost) sharedToolbarHost.replaceChildren(toolbar);
         sharedToolbarHost._activeDimensionsHandler = openDimensionsDialog;
         sharedToolbarHost._activeDimensionsButton = editor.closest(".template-continuation-editors-page")?.querySelector("#continuation-element-dimensions") || null;
+        if (sharedToolbarHost._activeDimensionsButton) sharedToolbarHost._activeDimensionsButton.disabled = !selectedElement();
         editor.closest(".template-continuation-editors")?.querySelectorAll(".template-continuation-editor").forEach((item) => {
           item.classList.toggle("is-active-paper", item.contains(paper));
         });
