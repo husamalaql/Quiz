@@ -105,6 +105,11 @@ export class IndexedDbTeacherRepository {
     return this.#request("readwrite", TEMPLATES_STORE, (store) => store.put(record));
   }
 
+  /* يحذف قالب الاختبار المحدد من مخزن القوالب المحلي. */
+  async deleteTemplate(id) {
+    return this.#request("readwrite", TEMPLATES_STORE, (store) => store.delete(id));
+  }
+
   #request(mode, storeName, createRequest) {
     return new Promise((resolve, reject) => {
       const transaction = this.database.transaction(storeName, mode);

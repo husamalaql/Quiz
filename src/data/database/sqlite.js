@@ -211,6 +211,11 @@ export class SQLiteTeacherRepository {
     );
   }
 
+  /* يحذف قالب الاختبار المحدد دون التأثير على بقية القوالب. */
+  async deleteTemplate(id) {
+    await this.database.run("DELETE FROM templates WHERE id = ?", [id]);
+  }
+
   async updatePassword(id, credentials) {
     await this.database.run(
       "UPDATE teachers SET password_hash = ?, password_salt = ?, password_type = ? WHERE id = ?",
