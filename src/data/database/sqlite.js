@@ -72,6 +72,9 @@ export class SQLiteTeacherRepository {
         paper_size TEXT NOT NULL,
         margins_json TEXT NOT NULL,
         start_header_json TEXT NOT NULL DEFAULT '{}',
+        questions_json TEXT NOT NULL DEFAULT '{}',
+        end_header_json TEXT NOT NULL DEFAULT '{}',
+        continuation_json TEXT NOT NULL DEFAULT '{}',
         updated_at TEXT NOT NULL
       );
     `);
@@ -79,6 +82,16 @@ export class SQLiteTeacherRepository {
     const hasStartHeader = (templateColumns.values || []).some((column) => column.name === "start_header_json");
     if (!hasStartHeader) {
       await this.database.execute("ALTER TABLE templates ADD COLUMN start_header_json TEXT NOT NULL DEFAULT '{}'");
+    }
+    const sectionColumns = [
+      ["questions_json", "questions_json TEXT NOT NULL DEFAULT '{}'"],
+      ["end_header_json", "end_header_json TEXT NOT NULL DEFAULT '{}'"],
+      ["continuation_json", "continuation_json TEXT NOT NULL DEFAULT '{}'"]
+    ];
+    for (const [columnName, definition] of sectionColumns) {
+      if (!(templateColumns.values || []).some((column) => column.name === columnName)) {
+        await this.database.execute("ALTER TABLE templates ADD COLUMN " + definition);
+      }
     }
   }
 
@@ -177,7 +190,7 @@ export class SQLiteTeacherRepository {
   /* يعيد القوالب المحفوظة مرتبة من الأحدث إلى الأقدم. */
   async getTemplates() {
     const result = await this.database.query(
-      "SELECT id, name, paper_size, margins_json, start_header_json, updated_at FROM templates ORDER BY updated_at DESC"
+      "SELECT id, name, paper_size, margins_json, start_header_json, questions_json, end_header_json, continuation_json, updated_at FROM templates ORDER BY updated_at DESC"
     );
     return (result.values || []).map((row) => ({
       id: row.id,
@@ -185,6 +198,9 @@ export class SQLiteTeacherRepository {
       paperSize: row.paper_size,
       margins: JSON.parse(row.margins_json || "{}"),
       startHeader: JSON.parse(row.start_header_json || "{}"),
+      questions: JSON.parse(row.questions_json || "{}"),
+      endHeader: JSON.parse(row.end_header_json || "{}"),
+      continuation: JSON.parse(row.continuation_json || "{}"),
       updatedAt: row.updated_at
     }));
   }
@@ -192,13 +208,16 @@ export class SQLiteTeacherRepository {
   /* يحفظ بيانات القالب أو يحدثها باستخدام معرف ثابت داخل قاعدة SQLite. */
   async saveTemplate(template) {
     await this.database.run(
-      `INSERT INTO templates (id, name, paper_size, margins_json, start_header_json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO templates (id, name, paper_size, margins_json, start_header_json, questions_json, end_header_json, continuation_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          name = excluded.name,
          paper_size = excluded.paper_size,
          margins_json = excluded.margins_json,
          start_header_json = excluded.start_header_json,
+         questions_json = excluded.questions_json,
+         end_header_json = excluded.end_header_json,
+         continuation_json = excluded.continuation_json,
          updated_at = excluded.updated_at`,
       [
         template.id,
@@ -206,6 +225,9 @@ export class SQLiteTeacherRepository {
         template.paperSize,
         JSON.stringify(template.margins || {}),
         JSON.stringify(template.startHeader || {}),
+        JSON.stringify(template.questions || {}),
+        JSON.stringify(template.endHeader || {}),
+        JSON.stringify(template.continuation || {}),
         new Date().toISOString()
       ]
     );
