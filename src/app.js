@@ -1223,18 +1223,52 @@ export function startApplication(teacherRepository, updateService) {
         let target = card;
         for (const part of parts.slice(0, -1)) target = target[part];
         const colorKey = parts[parts.length - 1];
-        const opacityKey = fieldPath === "backgroundColor"
-          ? "backgroundOpacity"
-          : fieldPath === "border.color" ? "opacity" : "colorOpacity";
+        const opacityKey = fieldPath === "backgroundColor" ? "backgroundOpacity" :
+          fieldPath === "border.color" ? "opacity" : "colorOpacity";
+        let selectedColor = target[colorKey] || "#ffffff";
         const body = document.createElement("div");
         body.className = "card-color-dialog";
+        const palette = document.createElement("div");
+        palette.className = "card-color-palette";
+        const colors = [
+          "#000000","#262626","#404040","#595959","#737373","#8c8c8c","#a6a6a6","#bfbfbf","#d9d9d9","#f2f2f2","#ffffff",
+          "#7f1d1d","#991b1b","#b91c1c","#dc2626","#ef4444","#f87171","#fecaca",
+          "#7c2d12","#9a3412","#c2410c","#ea580c","#f97316","#fb923c","#fed7aa",
+          "#78350f","#92400e","#b45309","#d97706","#f59e0b","#fbbf24","#fef3c7",
+          "#365314","#3f6212","#4d7c0f","#65a30d","#84cc16","#a3e635","#ecfccb",
+          "#14532d","#166534","#15803d","#16a34a","#22c55e","#86efac","#dcfce7",
+          "#134e4a","#115e59","#0f766e","#0d9488","#14b8a6","#5eead4","#ccfbf1",
+          "#164e63","#075985","#0369a1","#0284c7","#0ea5e9","#7dd3fc","#e0f2fe",
+          "#1e3a8a","#1d4ed8","#2563eb","#3b82f6","#60a5fa","#bfdbfe",
+          "#312e81","#4338ca","#4f46e5","#6366f1","#818cf8","#c7d2fe",
+          "#581c87","#6b21a8","#7e22ce","#9333ea","#a855f7","#d8b4fe",
+          "#831843","#9d174d","#be185d","#db2777","#ec4899","#f9a8d4",
+          "#44403c","#57534e","#78716c","#a8a29e","#d6d3d1"
+        ];
+        colors.forEach((color) => {
+          const swatch = document.createElement("button");
+          swatch.type = "button";
+          swatch.className = "card-color-preset";
+          swatch.dataset.presetColor = color;
+          swatch.style.backgroundColor = color;
+          swatch.setAttribute("aria-label", color);
+          palette.append(swatch);
+        });
+        const noColor = document.createElement("button");
+        noColor.type = "button";
+        noColor.className = "card-color-none";
+        noColor.textContent = "بدون لون";
+        noColor.dataset.presetColor = "transparent";
+        palette.append(noColor);
+        const controls = document.createElement("div");
+        controls.className = "card-color-dialog-controls";
         const colorLabel = document.createElement("label");
         colorLabel.className = "card-color-dialog-label";
-        colorLabel.textContent = "اللون";
+        colorLabel.textContent = "اختيار لون مخصص";
         const colorInput = document.createElement("input");
         colorInput.type = "color";
-        colorInput.value = target[colorKey] || "#ffffff";
-        colorInput.setAttribute("aria-label", "اللون");
+        colorInput.value = selectedColor === "transparent" ? "#ffffff" : selectedColor;
+        colorInput.setAttribute("aria-label", "اختيار لون مخصص");
         const opacityLabel = document.createElement("label");
         opacityLabel.className = "card-color-dialog-label";
         opacityLabel.textContent = "الشفافية";
@@ -1250,30 +1284,18 @@ export function startApplication(teacherRepository, updateService) {
         const preview = document.createElement("span");
         preview.className = "card-color-dialog-preview";
         const updatePreview = () => {
-          preview.style.backgroundColor = colorWithOpacity(colorInput.value, opacityInput.value);
+          preview.style.backgroundColor = selectedColor === "transparent" ? "transparent" : colorWithOpacity(colorInput.value, opacityInput.value);
           opacityValue.textContent = opacityInput.value + "%";
         };
-        const palette = document.createElement("div");
-        palette.className = "card-color-palette";
-        ["#000000","#ffffff","#d32f2f","#ef6c00","#f9a825","#2e7d32","#00838f","#1565c0","#5e35b1","#8e24aa","#795548","#607d8b"].forEach((color) => {
-          const swatch = document.createElement("button");
-          swatch.type = "button";
-          swatch.className = "card-color-preset";
-          swatch.dataset.presetColor = color;
-          swatch.style.backgroundColor = color;
-          swatch.setAttribute("aria-label", color);
-          palette.append(swatch);
-        });
         palette.addEventListener("click", (event) => {
           const swatch = event.target.closest("[data-preset-color]");
           if (!swatch) return;
-          colorInput.value = swatch.dataset.presetColor;
+          selectedColor = swatch.dataset.presetColor;
+          if (selectedColor !== "transparent") colorInput.value = selectedColor;
           updatePreview();
         });
-        colorInput.addEventListener("input", updatePreview);
+        colorInput.addEventListener("input", () => { selectedColor = colorInput.value; updatePreview(); });
         opacityInput.addEventListener("input", updatePreview);
-        const controls = document.createElement("div");
-        controls.className = "card-color-dialog-controls";
         controls.append(colorLabel, colorInput, opacityLabel, opacityInput, opacityValue, preview);
         body.append(palette, controls);
         updatePreview();
@@ -1287,7 +1309,7 @@ export function startApplication(teacherRepository, updateService) {
           ]
         });
         if (result !== "save") return;
-        target[colorKey] = colorInput.value;
+        target[colorKey] = selectedColor;
         target[opacityKey] = Number(opacityInput.value);
         if (fieldPath === "backgroundColor") card.backgroundImageDataUrl = "";
         renderCards();
